@@ -1,0 +1,1384 @@
+diff --git a/STATE.md b/STATE.md
+index 7a8cb58..391671c 100644
+--- a/STATE.md
++++ b/STATE.md
+@@ -107,6 +107,17 @@ It is the real guard. The allow and deny lists are a convenience.
+ 
+ ## Runs
+ 
++### 2026-11-27 — v1.6 run 4: fix list (`feat/fix-list`, risky: scoring source of truth)
++
++- [x] Inbox empty; Oliver pasted one ROADMAP UPDATE block in the chat (one STATE: line): ticked the install item in Next and noted it under the 27 Nov rules run.
++- [x] `chore/install-device-verify-rules`: Oliver's copy of the agent file committed, `scripts/device-verify.md.proposed` deleted, merged into `master` `--no-ff` (`6e8e94e`). The merge commit was built with `git merge-tree`/`commit-tree` while the branch was checked out, because switching to `master` first would have rewritten the read-only agent file. Not pushed.
++- [x] Built per spec 4.1 and Oliver's calls: Actions from every fixable deduction; gain = the trust-adjusted issue's deduction plus `alsoFixes` (`QuickWin.relatedIssue`, no points table); gain-0 Actions dropped; detection runs on the adjusted score and again on trust changes (replaces the trust filter). New: Screen lock, Biometrics (only while the screen lock passes, call 1), USB debugging (only without a Developer options tile), VPN (includes Private DNS's current deduction, call 4; copy per call 3, no provider), Background location. Security patch: row button "Check for updates" only (call 2). `IntentHelper` is a chain per action that moves on at `ActivityNotFoundException` and `SecurityException`; no `EXTRA_PASSWORD_COMPLEXITY`.
++- [x] Tests first: 32 new tests; on a skeleton (new types, no detection, old catch) 19 failed, e.g. three listeners `expected:<15> but was:<5>`, the chain threw `SecurityException`; the hard-rule tests passed already (run 1 holds). After the code: 346 tests, 0 failures.
++- [x] Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun` (346, 0 failures), `assembleDebug` pass (APK 2026-11-27 18:52, `0d1ddb4f…`).
++- [x] Own diff review against `master`: no scanner, calculator or adjuster changed, so the score can't change; one copy fix (background location steps name only apps you installed, the only ones scored).
++- [x] Found: the old Private DNS Quick Win would show +6 for a partial deduction (run 5 territory); the new gain rule already shows what is deducted.
++- [x] Found: Private DNS keeps its own Action at its own points beside the VPN's combined gain (read "show once" as: the combined total only on the VPN).
++
+ ### 2026-11-27 — device-verify rules tightened (`chore/device-verify-rules`, no phone)
+ 
+ - [x] Inbox empty; Oliver: no ROADMAP block this time. Pixel 8 busy: no device commands this run.
+diff --git a/app/src/main/java/com/techtrest/privamatic/data/QuickWinsDetector.kt b/app/src/main/java/com/techtrest/privamatic/data/QuickWinsDetector.kt
+index ee36184..3a1e344 100644
+--- a/app/src/main/java/com/techtrest/privamatic/data/QuickWinsDetector.kt
++++ b/app/src/main/java/com/techtrest/privamatic/data/QuickWinsDetector.kt
+@@ -3,6 +3,7 @@ package com.techtrest.privamatic.data
+ import android.content.Context
+ import com.techtrest.privamatic.data.model.ActionType
+ import com.techtrest.privamatic.data.model.PrivacyCheck
++import com.techtrest.privamatic.data.model.PrivacyIssue
+ import com.techtrest.privamatic.data.model.PrivacyScore
+ import com.techtrest.privamatic.data.model.QuickWin
+ import com.techtrest.privamatic.data.model.QuickWinType
+@@ -22,23 +23,33 @@ object QuickWinsDetector {
+     }
+ 
+     /**
+-     * Analyzes the privacy score and returns a list of available quick wins,
+-     * sorted by impact (highest first).
+-     * Only includes wins where the related check is currently insecure.
++     * Every fix the user can make in Settings for what [privacyScore] deducts, highest gain
++     * first. Pass the trust-adjusted score: gains are the issues' deductions, so trusted apps
++     * count for nothing and an Action that would gain nothing is left out. Ties keep the order
++     * below (security first). Never an Action for Play Services or an app that came with the
++     * phone (v1.6 hard rule).
+      */
+     fun detectQuickWins(privacyScore: PrivacyScore, context: Context): List<QuickWin> {
+         val quickWins = mutableListOf<QuickWin>()
++        val developerOptions = checkDeveloperOptions(privacyScore)
++
++        // System security
++        checkScreenLock(privacyScore)?.let { quickWins.add(it) }
++        checkBiometrics(privacyScore)?.let { quickWins.add(it) }
++        if (developerOptions == null) checkUsbDebugging(privacyScore)?.let { quickWins.add(it) }
+ 
+         // System service revocations (high impact)
+         checkNotificationListeners(privacyScore)?.let { quickWins.add(it) }
+         checkAccessibilityServices(privacyScore)?.let { quickWins.add(it) }
+         checkDeviceAdmins(privacyScore)?.let { quickWins.add(it) }
++        checkBackgroundLocation(privacyScore)?.let { quickWins.add(it) }
+ 
+         // Settings toggles
++        checkVpn(privacyScore)?.let { quickWins.add(it) }
+         checkWifiScanning(privacyScore)?.let { quickWins.add(it) }
+         checkAdvertisingId(privacyScore)?.let { quickWins.add(it) }
+         checkPrivateDns(privacyScore)?.let { quickWins.add(it) }
+-        checkDeveloperOptions(privacyScore)?.let { quickWins.add(it) }
++        developerOptions?.let { quickWins.add(it) }
+ 
+         // Default app replacements
+         checkDefaultBrowser(privacyScore)?.let { quickWins.add(it) }
+@@ -50,9 +61,41 @@ object QuickWinsDetector {
+         // Installed app uninstalls
+         quickWins.addAll(checkInstalledApps(privacyScore, context))
+ 
+-        return quickWins.sortedByDescending { it.impact }
++        // sortedByDescending is stable: ties keep the order above
++        return quickWins.filter { it.impact > 0 }.sortedByDescending { it.impact }
++    }
++
++    /** The failing, known issue for [check], or null. */
++    private fun failing(privacyScore: PrivacyScore, check: PrivacyCheck): PrivacyIssue? =
++        privacyScore.issues.find { it.check == check && !it.isSecure && !it.isUnknown }
++
++    private fun passes(privacyScore: PrivacyScore, check: PrivacyCheck): Boolean =
++        privacyScore.issues.any { it.check == check && it.isSecure && !it.isUnknown }
++
++    // ===== SYSTEM SECURITY =====
++
++    private fun checkScreenLock(privacyScore: PrivacyScore): QuickWin? =
++        failing(privacyScore, PrivacyCheck.SCREEN_LOCK)?.let {
++            QuickWin(type = QuickWinType.SET_SCREEN_LOCK, relatedIssue = it)
++        }
++
++    /**
++     * Only once a screen lock is set (Oliver's call 1): the enrol flow would force a lock too,
++     * and Screen lock first keeps the PIN-only choice honest.
++     */
++    private fun checkBiometrics(privacyScore: PrivacyScore): QuickWin? {
++        if (!passes(privacyScore, PrivacyCheck.SCREEN_LOCK)) return null
++        return failing(privacyScore, PrivacyCheck.BIOMETRIC_AUTH)?.let {
++            QuickWin(type = QuickWinType.SET_UP_BIOMETRICS, relatedIssue = it)
++        }
+     }
+ 
++    /** Only when Developer options has no Action of its own; that one includes these points. */
++    private fun checkUsbDebugging(privacyScore: PrivacyScore): QuickWin? =
++        failing(privacyScore, PrivacyCheck.USB_DEBUGGING)?.let {
++            QuickWin(type = QuickWinType.TURN_OFF_USB_DEBUGGING, relatedIssue = it)
++        }
++
+     // ===== SYSTEM SERVICE REVOCATIONS =====
+ 
+     private fun checkNotificationListeners(privacyScore: PrivacyScore): QuickWin? {
+@@ -60,7 +103,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.REVOKE_NOTIFICATION_LISTENERS,
+-                relatedCheck = PrivacyCheck.NOTIFICATION_LISTENER
++                relatedIssue = issue
+             )
+         } else null
+     }
+@@ -70,7 +113,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.REVOKE_ACCESSIBILITY_SERVICES,
+-                relatedCheck = PrivacyCheck.ACCESSIBILITY_SERVICE
++                relatedIssue = issue
+             )
+         } else null
+     }
+@@ -80,19 +123,38 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.REVOKE_DEVICE_ADMINS,
+-                relatedCheck = PrivacyCheck.DEVICE_ADMIN
++                relatedIssue = issue
+             )
+         } else null
+     }
+ 
++    private fun checkBackgroundLocation(privacyScore: PrivacyScore): QuickWin? =
++        failing(privacyScore, PrivacyCheck.BACKGROUND_LOCATION_APPS)?.let {
++            QuickWin(type = QuickWinType.REVIEW_BACKGROUND_LOCATION, relatedIssue = it)
++        }
++
+     // ===== SETTINGS TOGGLES =====
+ 
++    /**
++     * While a VPN is active the scorer passes Private DNS (NetworkSecurityChecker), so turning
++     * one on also clears Private DNS's current deduction (Oliver's call 4). Private DNS keeps
++     * its own Action at its own points.
++     */
++    private fun checkVpn(privacyScore: PrivacyScore): QuickWin? =
++        failing(privacyScore, PrivacyCheck.VPN_CONNECTION)?.let {
++            QuickWin(
++                type = QuickWinType.TURN_ON_VPN,
++                relatedIssue = it,
++                alsoFixes = listOfNotNull(failing(privacyScore, PrivacyCheck.PRIVATE_DNS))
++            )
++        }
++
+     private fun checkWifiScanning(privacyScore: PrivacyScore): QuickWin? {
+         val issue = privacyScore.issues.find { it.check == PrivacyCheck.WIFI_SCANNING }
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.DISABLE_WIFI_SCANNING,
+-                relatedCheck = PrivacyCheck.WIFI_SCANNING
++                relatedIssue = issue
+             )
+         } else null
+     }
+@@ -102,7 +164,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.DISABLE_ADVERTISING_ID,
+-                relatedCheck = PrivacyCheck.ADVERTISING_ID
++                relatedIssue = issue
+             )
+         } else null
+     }
+@@ -112,7 +174,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.ENABLE_PRIVATE_DNS,
+-                relatedCheck = PrivacyCheck.PRIVATE_DNS
++                relatedIssue = issue
+             )
+         } else null
+     }
+@@ -132,7 +194,7 @@ object QuickWinsDetector {
+             }
+             QuickWin(
+                 type = QuickWinType.DISABLE_DEVELOPER_OPTIONS,
+-                relatedCheck = PrivacyCheck.DEVELOPER_OPTIONS,
++                relatedIssue = issue,
+                 alsoFixes = listOfNotNull(usbDebugging)
+             )
+         } else null
+@@ -145,7 +207,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.REPLACE_BROWSER,
+-                relatedCheck = PrivacyCheck.DEFAULT_BROWSER,
++                relatedIssue = issue,
+                 currentAppName = issue.appName
+             )
+         } else null
+@@ -156,7 +218,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.REPLACE_KEYBOARD,
+-                relatedCheck = PrivacyCheck.DEFAULT_KEYBOARD,
++                relatedIssue = issue,
+                 currentAppName = issue.appName
+             )
+         } else null
+@@ -167,7 +229,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.REPLACE_DEFAULT_SMS,
+-                relatedCheck = PrivacyCheck.DEFAULT_SMS,
++                relatedIssue = issue,
+                 currentAppName = issue.appName
+             )
+         } else null
+@@ -178,7 +240,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.REPLACE_DEFAULT_EMAIL,
+-                relatedCheck = PrivacyCheck.DEFAULT_EMAIL,
++                relatedIssue = issue,
+                 currentAppName = issue.appName
+             )
+         } else null
+@@ -189,7 +251,7 @@ object QuickWinsDetector {
+         return if (issue != null && !issue.isSecure) {
+             QuickWin(
+                 type = QuickWinType.REPLACE_DEFAULT_LAUNCHER,
+-                relatedCheck = PrivacyCheck.DEFAULT_LAUNCHER,
++                relatedIssue = issue,
+                 currentAppName = issue.appName
+             )
+         } else null
+@@ -203,7 +265,7 @@ object QuickWinsDetector {
+             if (issue != null && !issue.isSecure && !issue.isSystemApp) {
+                 QuickWin(
+                     type = QuickWinType.UNINSTALL_APP,
+-                    relatedCheck = check,
++                    relatedIssue = issue,
+                     currentAppName = context.getString(check.displayName)
+                 )
+             } else null
+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/ActionType.kt b/app/src/main/java/com/techtrest/privamatic/data/model/ActionType.kt
+index ca438d5..b1acda7 100644
+--- a/app/src/main/java/com/techtrest/privamatic/data/model/ActionType.kt
++++ b/app/src/main/java/com/techtrest/privamatic/data/model/ActionType.kt
+@@ -15,5 +15,10 @@ enum class ActionType {
+     LOCATION_SETTINGS,
+     SECURITY_SETTINGS,
+     APP_MANAGEMENT_SETTINGS,
+-    DEVELOPER_SETTINGS
++    DEVELOPER_SETTINGS,
++    SCREEN_LOCK_SETTINGS,
++    BIOMETRIC_ENROLL,
++    VPN_SETTINGS,
++    LOCATION_PERMISSIONS,
++    SYSTEM_UPDATE
+ }
+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyCheck.kt b/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyCheck.kt
+index b7b555d..38e3eeb 100644
+--- a/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyCheck.kt
++++ b/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyCheck.kt
+@@ -83,7 +83,11 @@ enum class PrivacyCheck(
+         displayName = R.string.privacy_check_security_patch_name,
+         pointDeduction = 10,
+         description = R.string.privacy_check_security_patch_description,
+-        recommendation = R.string.privacy_check_security_patch_recommendation
++        recommendation = R.string.privacy_check_security_patch_recommendation,
++        // A row button only, never an Action: whether an update exists can't be known offline
++        // (Oliver's call 2)
++        actionType = ActionType.SYSTEM_UPDATE,
++        actionLabel = R.string.privacy_check_security_patch_action
+     ),
+     OLD_TARGET_SDK(
+         displayName = R.string.privacy_check_old_target_sdk_name,
+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/QuickWin.kt b/app/src/main/java/com/techtrest/privamatic/data/model/QuickWin.kt
+index 82e24f3..4ca286a 100644
+--- a/app/src/main/java/com/techtrest/privamatic/data/model/QuickWin.kt
++++ b/app/src/main/java/com/techtrest/privamatic/data/model/QuickWin.kt
+@@ -8,6 +8,11 @@ import androidx.compose.material.icons.filled.AdUnits
+ import androidx.compose.material.icons.filled.Code
+ import androidx.compose.material.icons.filled.Delete
+ import androidx.compose.material.icons.filled.Email
++import androidx.compose.material.icons.filled.Fingerprint
++import androidx.compose.material.icons.filled.Lock
++import androidx.compose.material.icons.filled.MyLocation
++import androidx.compose.material.icons.filled.Usb
++import androidx.compose.material.icons.filled.VpnLock
+ import androidx.compose.material.icons.filled.Explore
+ import androidx.compose.material.icons.filled.Home
+ import androidx.compose.material.icons.filled.Keyboard
+@@ -26,8 +31,44 @@ enum class QuickWinType(
+     val icon: ImageVector,
+     @StringRes val instructions: Int,
+     val actionType: ActionType? = null,
+-    @StringRes val actionLabel: Int? = null
++    @StringRes val actionLabel: Int? = null,
++    /** How a check in [QuickWin.alsoFixes] is named on the detail page: name, then its points. */
++    @StringRes val alsoFixesText: Int = R.string.fmt_quick_win_also_fixes,
++    /** A cheaper fix for the check in [QuickWin.alsoFixes], formatted with its points; null for none. */
++    @StringRes val alsoFixesAlternative: Int? = null
+ ) {
++    // ===== SYSTEM SECURITY =====
++
++    SET_SCREEN_LOCK(
++        title = R.string.quick_win_set_screen_lock_title,
++        description = R.string.quick_win_set_screen_lock_description,
++        timeEstimate = "1 minute",
++        icon = Icons.Default.Lock,
++        actionType = ActionType.SCREEN_LOCK_SETTINGS,
++        actionLabel = R.string.quick_win_set_screen_lock_action,
++        instructions = R.string.quick_win_set_screen_lock_instructions
++    ),
++
++    SET_UP_BIOMETRICS(
++        title = R.string.quick_win_set_up_biometrics_title,
++        description = R.string.quick_win_set_up_biometrics_description,
++        timeEstimate = "1 minute",
++        icon = Icons.Default.Fingerprint,
++        actionType = ActionType.BIOMETRIC_ENROLL,
++        actionLabel = R.string.quick_win_set_up_biometrics_action,
++        instructions = R.string.quick_win_set_up_biometrics_instructions
++    ),
++
++    TURN_OFF_USB_DEBUGGING(
++        title = R.string.quick_win_turn_off_usb_debugging_title,
++        description = R.string.quick_win_turn_off_usb_debugging_description,
++        timeEstimate = "30 seconds",
++        icon = Icons.Default.Usb,
++        actionType = ActionType.DEVELOPER_SETTINGS,
++        actionLabel = R.string.quick_win_turn_off_usb_debugging_action,
++        instructions = R.string.quick_win_turn_off_usb_debugging_instructions
++    ),
++
+     // ===== SYSTEM SERVICE REVOCATIONS =====
+ 
+     REVOKE_NOTIFICATION_LISTENERS(
+@@ -60,8 +101,29 @@ enum class QuickWinType(
+         instructions = R.string.quick_win_revoke_device_admins_instructions
+     ),
+ 
++    REVIEW_BACKGROUND_LOCATION(
++        title = R.string.quick_win_review_background_location_title,
++        description = R.string.fmt_quick_win_review_background_location_description,
++        timeEstimate = "2 minutes",
++        icon = Icons.Default.MyLocation,
++        actionType = ActionType.LOCATION_PERMISSIONS,
++        actionLabel = R.string.quick_win_review_background_location_action,
++        instructions = R.string.quick_win_review_background_location_instructions
++    ),
++
+     // ===== SETTINGS TOGGLES =====
+ 
++    TURN_ON_VPN(
++        title = R.string.quick_win_turn_on_vpn_title,
++        description = R.string.quick_win_turn_on_vpn_description,
++        timeEstimate = "2 minutes",
++        icon = Icons.Default.VpnLock,
++        actionType = ActionType.VPN_SETTINGS,
++        actionLabel = R.string.quick_win_turn_on_vpn_action,
++        instructions = R.string.quick_win_turn_on_vpn_instructions,
++        alsoFixesText = R.string.fmt_quick_win_also_fixes_vpn
++    ),
++
+     DISABLE_WIFI_SCANNING(
+         title = R.string.quick_win_disable_wifi_scanning_title,
+         description = R.string.quick_win_disable_wifi_scanning_description,
+@@ -99,7 +161,8 @@ enum class QuickWinType(
+         icon = Icons.Default.Code,
+         actionType = ActionType.DEVELOPER_SETTINGS,
+         actionLabel = R.string.quick_win_disable_developer_options_action,
+-        instructions = R.string.quick_win_disable_developer_options_instructions
++        instructions = R.string.quick_win_disable_developer_options_instructions,
++        alsoFixesAlternative = R.string.fmt_quick_win_usb_debugging_only
+     ),
+ 
+     // ===== DEFAULT APP REPLACEMENTS =====
+@@ -169,7 +232,8 @@ enum class QuickWinType(
+ 
+ data class QuickWin(
+     val type: QuickWinType,
+-    val relatedCheck: PrivacyCheck?,
++    /** The scan's issue this fix clears; its deduction is the gain (see [impact]). */
++    val relatedIssue: PrivacyIssue?,
+     val currentAppName: String? = null,
+     /**
+      * Other currently failing checks this one fix also clears (turning off Developer options
+@@ -177,6 +241,9 @@ data class QuickWin(
+      */
+     val alsoFixes: List<PrivacyIssue> = emptyList()
+ ) {
++    val relatedCheck: PrivacyCheck?
++        get() = relatedIssue?.check
++
+     /**
+      * Get dynamic title based on current app name
+      * e.g., "Replace SwiftKey" instead of generic "Replace Keyboard"
+@@ -195,10 +262,19 @@ data class QuickWin(
+         else -> context.getString(type.title)
+     }
+ 
++    /** The "What this does" text; background location names how many apps it is about. */
++    fun displayDescription(context: Context): String = when (type) {
++        QuickWinType.REVIEW_BACKGROUND_LOCATION ->
++            context.getString(type.description, relatedIssue?.flaggedPackages?.size ?: 0)
++        else -> context.getString(type.description)
++    }
++
+     /**
+-     * Points gained by this fix: the related check's value from the PrivacyCheck enum (the
+-     * single source of truth) plus the current deductions of [alsoFixes].
++     * Points gained by this fix: what the scan deducted for [relatedIssue] plus [alsoFixes].
++     * Detection reads the trust-adjusted score, so a check that costs per app counts only
++     * untrusted apps (three notification listeners: +15). PrivacyCheck stays the only source
++     * of the values; nothing here repeats them.
+      */
+     val impact: Int
+-        get() = (relatedCheck?.pointDeduction ?: 0) + alsoFixes.sumOf { it.pointDeduction }
++        get() = (relatedIssue?.pointDeduction ?: 0) + alsoFixes.sumOf { it.pointDeduction }
+ }
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/screens/ActionsScreen.kt b/app/src/main/java/com/techtrest/privamatic/ui/screens/ActionsScreen.kt
+index 3105d3b..e3f4f0f 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/screens/ActionsScreen.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/screens/ActionsScreen.kt
+@@ -355,6 +355,11 @@ private fun QuickWinCompactTile(
+     modifier: Modifier = Modifier
+ ) {
+     val shortName = when (quickWin.type) {
++        QuickWinType.SET_SCREEN_LOCK -> stringResource(R.string.quick_win_set_screen_lock_short)
++        QuickWinType.SET_UP_BIOMETRICS -> stringResource(R.string.quick_win_set_up_biometrics_short)
++        QuickWinType.TURN_OFF_USB_DEBUGGING -> stringResource(R.string.quick_win_turn_off_usb_debugging_short)
++        QuickWinType.REVIEW_BACKGROUND_LOCATION -> stringResource(R.string.quick_win_review_background_location_short)
++        QuickWinType.TURN_ON_VPN -> stringResource(R.string.quick_win_turn_on_vpn_short)
+         QuickWinType.REVOKE_NOTIFICATION_LISTENERS -> stringResource(R.string.quick_win_revoke_notification_listeners_short)
+         QuickWinType.REVOKE_ACCESSIBILITY_SERVICES -> stringResource(R.string.quick_win_revoke_accessibility_services_short)
+         QuickWinType.REVOKE_DEVICE_ADMINS -> stringResource(R.string.quick_win_revoke_device_admins_short)
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/screens/QuickWinDetailScreen.kt b/app/src/main/java/com/techtrest/privamatic/ui/screens/QuickWinDetailScreen.kt
+index 39102c5..3efddb6 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/screens/QuickWinDetailScreen.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/screens/QuickWinDetailScreen.kt
+@@ -168,7 +168,7 @@ fun QuickWinDetailScreen(
+                 quickWin.alsoFixes.forEach { issue ->
+                     Text(
+                         text = stringResource(
+-                            R.string.fmt_quick_win_also_fixes,
++                            quickWin.type.alsoFixesText,
+                             stringResource(issue.check.displayName),
+                             issue.pointDeduction
+                         ),
+@@ -176,6 +176,14 @@ fun QuickWinDetailScreen(
+                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                         textAlign = TextAlign.Center
+                     )
++                    quickWin.type.alsoFixesAlternative?.let { alternative ->
++                        Text(
++                            text = stringResource(alternative, issue.pointDeduction),
++                            style = MaterialTheme.typography.bodyMedium,
++                            color = MaterialTheme.colorScheme.onSurfaceVariant,
++                            textAlign = TextAlign.Center
++                        )
++                    }
+                 }
+             }
+ 
+@@ -193,7 +201,7 @@ fun QuickWinDetailScreen(
+                     )
+                     Spacer(modifier = Modifier.height(8.dp))
+                     Text(
+-                        text = stringResource(quickWin.type.description),
++                        text = quickWin.displayDescription(context),
+                         style = MaterialTheme.typography.bodyLarge,
+                         color = MaterialTheme.colorScheme.onSurface
+                     )
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/utils/IntentHelper.kt b/app/src/main/java/com/techtrest/privamatic/ui/utils/IntentHelper.kt
+index 68f5dd4..3d2bdc8 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/utils/IntentHelper.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/utils/IntentHelper.kt
+@@ -1,17 +1,37 @@
+ package com.techtrest.privamatic.ui.utils
+ 
++import android.app.admin.DevicePolicyManager
+ import android.content.ActivityNotFoundException
+ import android.content.Context
+ import android.content.Intent
++import android.content.pm.PackageManager
+ import android.net.Uri
++import android.os.Build
++import android.os.Bundle
+ import android.provider.Settings
+ import android.widget.Toast
++import com.techtrest.privamatic.R
+ import com.techtrest.privamatic.data.UserScan
+ import com.techtrest.privamatic.data.model.ActionType
+ 
++/**
++ * One step of a settings chain: an intent action, optionally for one package or with a
++ * Settings search highlight. Plain data, so the chains are unit-tested without Android.
++ * Never carries `EXTRA_PASSWORD_COMPLEXITY`: Settings crashes callers that pass it without
++ * REQUEST_PASSWORD_COMPLEXITY (spec section 5).
++ */
++internal data class SettingsTarget(
++    val action: String,
++    val packageName: String? = null,
++    /** Settings' search-result highlight; an internal, ignored where unsupported. */
++    val highlightKey: String? = null,
++    /** Launch only if a system app handles it with a priority above 0 (system update). */
++    val needsSystemHandler: Boolean = false
++)
++
+ /**
+  * Helper for creating and launching Android settings intents.
+- * Includes fallback handling for intents that may not resolve on all devices.
++ * Each action is a chain, most specific page first; the first page that opens wins.
+  */
+ object IntentHelper {
+ 
+@@ -39,129 +59,115 @@ object IntentHelper {
+         packageName: String? = null,
+         onReturn: UserScan.FixReturn? = null
+     ) {
+-        val intent = createIntent(actionType, packageName)
+-        if (intent == null) {
+-            showToast(context, "Unable to open settings")
+-            return
++        val chain = chainFor(actionType, packageName, Build.VERSION.SDK_INT)
++            .filter { !it.needsSystemHandler || hasSystemHandler(context, it.action) }
++        val opened = launchFirst(chain) { context.startActivity(it.toIntent()) }
++        when {
++            opened == null -> showToast(context, R.string.copy_intent_unavailable)
++            else -> {
++                if (onReturn != null) pendingReturn = onReturn
++                if (opened > 0) showToast(context, R.string.copy_intent_nearest_page)
++            }
+         }
++    }
+ 
+-        try {
+-            context.startActivity(intent)
+-            if (onReturn != null) pendingReturn = onReturn
+-        } catch (e: ActivityNotFoundException) {
+-            val fallback = createFallbackIntent(actionType)
+-            if (fallback != null) {
+-                try {
+-                    context.startActivity(fallback)
+-                    if (onReturn != null) pendingReturn = onReturn
+-                    showToast(context, "Opening general settings (specific page not available)")
+-                } catch (e2: ActivityNotFoundException) {
+-                    showToast(context, "Unable to open settings on this device")
+-                }
+-            } else {
+-                showToast(context, "Unable to open settings on this device")
++    /**
++     * Tries [chain] in order and returns the index of the step that started, or null if none
++     * did. A step that has no activity, or that the system refuses, moves on to the next.
++     */
++    internal fun <T> launchFirst(chain: List<T>, start: (T) -> Unit): Int? {
++        chain.forEachIndexed { index, step ->
++            try {
++                start(step)
++                return index
++            } catch (_: ActivityNotFoundException) {
++                // next step
++            } catch (_: SecurityException) {
++                // next step: the page exists but needs a permission this app doesn't hold
+             }
+         }
++        return null
+     }
+ 
+-    private fun createIntent(actionType: ActionType, packageName: String?): Intent? {
++    /** The pages to try for [actionType] on [sdkInt], most specific first; empty if none. */
++    internal fun chainFor(actionType: ActionType, packageName: String?, sdkInt: Int): List<SettingsTarget> {
++        val settings = SettingsTarget(Settings.ACTION_SETTINGS)
++        val security = SettingsTarget(Settings.ACTION_SECURITY_SETTINGS)
+         return when (actionType) {
+             ActionType.OPEN_APP_SETTINGS -> {
+-                if (packageName == null) return null
+-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+-                    data = Uri.parse("package:$packageName")
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.NOTIFICATION_LISTENER -> {
+-                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.ACCESSIBILITY_SETTINGS -> {
+-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.DEVICE_ADMIN_SETTINGS -> {
+-                Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.DEFAULT_APPS_SETTINGS -> {
+-                Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.PRIVACY_SETTINGS -> {
+-                Intent(Settings.ACTION_PRIVACY_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.NETWORK_SETTINGS -> {
+-                Intent(Settings.ACTION_WIRELESS_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.LOCATION_SETTINGS -> {
+-                Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.SECURITY_SETTINGS -> {
+-                Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.APP_MANAGEMENT_SETTINGS -> {
+-                Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.DEVELOPER_SETTINGS -> {
+-                Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+-                }
++                if (packageName == null) return emptyList()
++                listOf(SettingsTarget(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageName = packageName), settings)
+             }
++            ActionType.NOTIFICATION_LISTENER ->
++                listOf(SettingsTarget(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), settings)
++            ActionType.ACCESSIBILITY_SETTINGS ->
++                listOf(SettingsTarget(Settings.ACTION_ACCESSIBILITY_SETTINGS), settings)
++            ActionType.DEVICE_ADMIN_SETTINGS -> listOf(security, settings)
++            ActionType.DEFAULT_APPS_SETTINGS -> listOf(
++                SettingsTarget(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
++                SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
++            )
++            ActionType.PRIVACY_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS), settings)
++            ActionType.NETWORK_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS), settings)
++            ActionType.LOCATION_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_LOCATION_SOURCE_SETTINGS), settings)
++            ActionType.SECURITY_SETTINGS -> listOf(security, settings)
++            ActionType.APP_MANAGEMENT_SETTINGS -> listOf(
++                SettingsTarget(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
++                SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
++            )
++            ActionType.DEVELOPER_SETTINGS ->
++                listOf(SettingsTarget(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS), settings)
++            ActionType.SCREEN_LOCK_SETTINGS ->
++                listOf(SettingsTarget(DevicePolicyManager.ACTION_SET_NEW_PASSWORD), security, settings)
++            ActionType.BIOMETRIC_ENROLL -> listOfNotNull(
++                SettingsTarget(Settings.ACTION_BIOMETRIC_ENROLL).takeIf { sdkInt >= Build.VERSION_CODES.R },
++                @Suppress("DEPRECATION")
++                SettingsTarget(Settings.ACTION_FINGERPRINT_ENROLL)
++                    .takeIf { sdkInt in Build.VERSION_CODES.P until Build.VERSION_CODES.R },
++                security,
++                settings
++            )
++            ActionType.VPN_SETTINGS -> listOf(
++                SettingsTarget(Settings.ACTION_VPN_SETTINGS),
++                SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS),
++                settings
++            )
++            ActionType.LOCATION_PERMISSIONS -> listOf(
++                SettingsTarget(Settings.ACTION_LOCATION_SOURCE_SETTINGS, highlightKey = "app_level_permissions"),
++                settings
++            )
++            ActionType.SYSTEM_UPDATE -> listOf(
++                SettingsTarget(SYSTEM_UPDATE_SETTINGS, needsSystemHandler = true),
++                SettingsTarget(Settings.ACTION_DEVICE_INFO_SETTINGS),
++                settings
++            )
+         }
+     }
+ 
+-    private fun createFallbackIntent(actionType: ActionType): Intent? {
+-        return when (actionType) {
+-            ActionType.OPEN_APP_SETTINGS,
+-            ActionType.NOTIFICATION_LISTENER,
+-            ActionType.ACCESSIBILITY_SETTINGS,
+-            ActionType.DEVICE_ADMIN_SETTINGS,
+-            ActionType.PRIVACY_SETTINGS,
+-            ActionType.NETWORK_SETTINGS,
+-            ActionType.LOCATION_SETTINGS,
+-            ActionType.SECURITY_SETTINGS,
+-            ActionType.DEVELOPER_SETTINGS -> {
+-                Intent(Settings.ACTION_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
+-
+-            ActionType.DEFAULT_APPS_SETTINGS,
+-            ActionType.APP_MANAGEMENT_SETTINGS -> {
+-                Intent(Settings.ACTION_APPLICATION_SETTINGS).apply {
+-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                }
+-            }
++    private fun SettingsTarget.toIntent(): Intent = Intent(action).apply {
++        flags = Intent.FLAG_ACTIVITY_NEW_TASK
++        packageName?.let { data = Uri.parse("package:$it") }
++        highlightKey?.let { key ->
++            putExtra(EXTRA_FRAGMENT_ARG_KEY, key)
++            putExtra(EXTRA_SHOW_FRAGMENT_ARGS, Bundle().apply { putString(EXTRA_FRAGMENT_ARG_KEY, key) })
+         }
+     }
+ 
+-    private fun showToast(context: Context, message: String) {
++    /** Only a system app with priority > 0 really offers updates; others are placeholders. */
++    private fun hasSystemHandler(context: Context, action: String): Boolean = try {
++        context.packageManager
++            .queryIntentActivities(Intent(action), PackageManager.MATCH_SYSTEM_ONLY)
++            .any { it.priority > 0 }
++    } catch (_: RuntimeException) {
++        false
++    }
++
++    private fun showToast(context: Context, message: Int) {
+         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+     }
++
++    // Hidden in android.provider.Settings; no permission needed
++    private const val SYSTEM_UPDATE_SETTINGS = "android.settings.SYSTEM_UPDATE_SETTINGS"
++    private const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
++    private const val EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args"
+ }
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/viewmodel/PrivacyViewModel.kt b/app/src/main/java/com/techtrest/privamatic/ui/viewmodel/PrivacyViewModel.kt
+index a0c7f7a..8d19a6d 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/viewmodel/PrivacyViewModel.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/viewmodel/PrivacyViewModel.kt
+@@ -21,7 +21,6 @@ import com.techtrest.privamatic.data.model.PrivacySnapshot
+ import com.techtrest.privamatic.data.model.QuickWin
+ import com.techtrest.privamatic.data.model.ScoreHistory
+ import com.techtrest.privamatic.data.model.SdkScanResult
+-import com.techtrest.privamatic.data.model.isFullyTrusted
+ import com.techtrest.privamatic.data.scanner.PrivacyScanner
+ import com.techtrest.privamatic.data.scanner.SdkScanner
+ import com.techtrest.privamatic.data.util.PackageManagerUtil
+@@ -53,7 +52,7 @@ sealed class PrivacyScanState {
+ 
+ /** One-shot result of a scan while an earlier result was on screen. */
+ sealed class ScanEvent {
+-    /** [quickWins]: the list the finished scan produced, trust filter applied. */
++    /** [quickWins]: the Actions of the finished scan, from its trust-adjusted score. */
+     data class Finished(
+         val outcome: ScanOutcome,
+         val trigger: UserScan,
+@@ -135,22 +134,19 @@ class PrivacyViewModel internal constructor(
+     // Raw scan result, stored so trust changes can recalculate without re-scanning
+     private val _rawPrivacyScore = MutableStateFlow<PrivacyScore?>(null)
+ 
+-    // Raw quick wins (before trust filtering), updated on each scan
+-    private val _rawQuickWins = MutableStateFlow<List<QuickWin>>(emptyList())
+-
+     val trustedPackages: StateFlow<Set<String>> = trustedAppsRepository.trustedPackages
+         .stateIn(scope, SharingStarted.Eagerly, emptySet())
+ 
+     val isAppsBannerDismissed: StateFlow<Boolean> = trustedAppsRepository.isAppsBannerDismissed
+         .stateIn(scope, SharingStarted.Eagerly, false)
+ 
+-    // Quick wins with trusted apps filtered out; reactive to both scan results and whitelist changes
++    // Actions from the trust-adjusted score, so each gain counts only untrusted apps and a fully
++    // trusted check has none; reactive to both scan results and trust changes
+     val filteredQuickWins: StateFlow<List<QuickWin>> = combine(
+-        _rawQuickWins,
+         _rawPrivacyScore,
+         trustedPackages
+-    ) { rawWins, rawScore, trusted ->
+-        if (rawScore == null) rawWins else filterTrusted(rawWins, rawScore, trusted)
++    ) { rawScore, trusted ->
++        rawScore?.let { detectQuickWins(it, trusted) } ?: emptyList()
+     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+ 
+     private val _flaggedApps = MutableStateFlow<List<FlaggedApp>>(emptyList())
+@@ -318,7 +314,6 @@ class PrivacyViewModel internal constructor(
+      * assignment, so a cancelled scan never leaves half of its result on screen.
+      */
+     private suspend fun onScanSuccess(result: PrivacyScore) {
+-        val quickWins = QuickWinsDetector.detectQuickWins(result, getApplication())
+         val flaggedApps = computeFlaggedApps(result)
+         val recordedTrust = trustedAppsRepository.trustedPackages.first()
+         val recordedScore = TrustedAppsAdjuster.computeAdjustedScore(result, recordedTrust)
+@@ -335,7 +330,6 @@ class PrivacyViewModel internal constructor(
+         pendingUserScan = null
+         publishHistory(history)
+         _rawPrivacyScore.value = result
+-        _rawQuickWins.value = quickWins
+         _flaggedApps.value = flaggedApps
+         _scoreHistory.value = scoreHistory
+         shownTrusted = trusted
+@@ -352,20 +346,16 @@ class PrivacyViewModel internal constructor(
+                         trigger = it.trigger
+                     ),
+                     trigger = it.trigger,
+-                    quickWins = filterTrusted(quickWins, result, trusted)
++                    quickWins = QuickWinsDetector.detectQuickWins(adjustedScore, getApplication())
+                 )
+             )
+         }
+     }
+ 
+-    private fun filterTrusted(
+-        wins: List<QuickWin>,
+-        rawScore: PrivacyScore,
+-        trusted: Set<String>
+-    ): List<QuickWin> = wins.filter { quickWin ->
+-        val issue = rawScore.issues.find { it.check == quickWin.relatedCheck }
+-        issue == null || !issue.isFullyTrusted(trusted)
+-    }
++    private fun detectQuickWins(rawScore: PrivacyScore, trusted: Set<String>): List<QuickWin> =
++        QuickWinsDetector.detectQuickWins(
++            TrustedAppsAdjuster.computeAdjustedScore(rawScore, trusted), getApplication()
++        )
+ 
+     private fun computeFlaggedApps(rawScore: PrivacyScore): List<FlaggedApp> {
+         val pm = getApplication<Application>().packageManager
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 9b6570e..4646a2f 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -104,6 +104,7 @@
+     <string name="privacy_check_security_patch_name">Security Patch</string>
+     <string name="privacy_check_security_patch_description">Your device\'s security patch date shows when it last received fixes for known vulnerabilities. Older patches leave your device exposed to security risks that have since been fixed.</string>
+     <string name="privacy_check_security_patch_recommendation">Check for system updates in Settings > System > System update. If no updates are available, your device may be end-of-life and no longer supported by the manufacturer.</string>
++    <string name="privacy_check_security_patch_action">Check for updates</string>
+     <string name="privacy_check_old_target_sdk_name">Outdated App Compatibility</string>
+     <string name="privacy_check_old_target_sdk_description">Apps targeting Android 5.1 or older bypass modern permission controls and can access sensitive data without asking you first</string>
+     <string name="privacy_check_old_target_sdk_recommendation">Review and uninstall apps targeting old Android versions. These apps were built before runtime permissions existed and may silently access contacts, storage, and other sensitive data. Look for updated versions or modern alternatives.</string>
+@@ -585,6 +586,52 @@
+     <string name="quick_win_uninstall_app_short">App</string>
+     <string name="quick_win_uninstall_app_instructions">You can improve your privacy by uninstalling this app.\n\nSteps:\n1. Tap \'Open App Settings\' below\n2. Tap \'Uninstall\'\n3. Confirm</string>
+ 
++    <!-- ============================================================ -->
++    <!-- QUICK WIN TYPES — SET SCREEN LOCK -->
++    <!-- ============================================================ -->
++    <string name="quick_win_set_screen_lock_title">Set a screen lock</string>
++    <string name="quick_win_set_screen_lock_description">Anyone who picks up your phone can open it and see everything on it. A PIN, pattern or password stops that.</string>
++    <string name="quick_win_set_screen_lock_action">Open screen lock settings</string>
++    <string name="quick_win_set_screen_lock_short">Screen lock</string>
++    <string name="quick_win_set_screen_lock_instructions">Steps:\n1. Tap \'Open screen lock settings\'\n2. Choose PIN, pattern or password and set it\n3. Come back here: Privamatic checks again</string>
++
++    <!-- ============================================================ -->
++    <!-- QUICK WIN TYPES — SET UP BIOMETRICS (only once a screen lock is set) -->
++    <!-- ============================================================ -->
++    <string name="quick_win_set_up_biometrics_title">Set up fingerprint or face unlock</string>
++    <string name="quick_win_set_up_biometrics_description">Unlocking with your finger or face is quick, so a long PIN stays easy to live with.</string>
++    <string name="quick_win_set_up_biometrics_action">Open biometrics settings</string>
++    <string name="quick_win_set_up_biometrics_short">Fingerprint</string>
++    <string name="quick_win_set_up_biometrics_instructions">Steps:\n1. Tap \'Open biometrics settings\'\n2. Add a fingerprint or your face\n3. Come back here: Privamatic checks again\n\nIf you regularly cross borders or face legal proceedings, a PIN-only setup offers stronger protection, as it can\'t be physically compelled.</string>
++
++    <!-- ============================================================ -->
++    <!-- QUICK WIN TYPES — TURN OFF USB DEBUGGING (when Developer options has no tile) -->
++    <!-- ============================================================ -->
++    <string name="quick_win_turn_off_usb_debugging_title">Turn off USB debugging</string>
++    <string name="quick_win_turn_off_usb_debugging_description">With USB debugging on, a computer you plug your phone into can read and change what\'s on it.</string>
++    <string name="quick_win_turn_off_usb_debugging_action">Open developer options</string>
++    <string name="quick_win_turn_off_usb_debugging_short">USB debugging</string>
++    <string name="quick_win_turn_off_usb_debugging_instructions">Steps:\n1. Tap \'Open developer options\'\n2. Turn off \'USB debugging\'\n3. Come back here: Privamatic checks again\n\nDeveloper options stay on, so your other settings there keep working.</string>
++
++    <!-- ============================================================ -->
++    <!-- QUICK WIN TYPES — TURN ON VPN (Oliver's call 3: no provider named) -->
++    <!-- ============================================================ -->
++    <string name="quick_win_turn_on_vpn_title">Turn on a VPN</string>
++    <string name="quick_win_turn_on_vpn_description">A VPN hides your traffic from the network you\'re on, such as public Wi-Fi or your mobile provider. It doesn\'t hide it from the VPN provider: that company now sees what the network would have seen.</string>
++    <string name="quick_win_turn_on_vpn_action">Open VPN settings</string>
++    <string name="quick_win_turn_on_vpn_short">VPN</string>
++    <string name="quick_win_turn_on_vpn_instructions">You need a VPN app or service you trust; Privamatic doesn\'t pick one for you.\n\nSteps:\n1. Install a VPN app you trust and sign in\n2. Tap \'Open VPN settings\'\n3. Turn on your VPN, and turn on \'Always-on VPN\' so it can\'t silently drop\n4. Come back here: Privamatic checks again</string>
++    <string name="fmt_quick_win_also_fixes_vpn">Includes %1$s (+%2$d), which a VPN covers</string>
++
++    <!-- ============================================================ -->
++    <!-- QUICK WIN TYPES — REVIEW BACKGROUND LOCATION -->
++    <!-- ============================================================ -->
++    <string name="quick_win_review_background_location_title">Review background location</string>
++    <string name="fmt_quick_win_review_background_location_description">Apps that can see your location all the time: %d. Set each one to \'Allow only while using the app\', unless it truly needs more.</string>
++    <string name="quick_win_review_background_location_action">Open location permissions</string>
++    <string name="quick_win_review_background_location_short">Location access</string>
++    <string name="quick_win_review_background_location_instructions">Steps:\n1. Tap \'Open location permissions\'\n2. Tap \'App location permissions\'\n3. Under \'Allowed all the time\', tap each app you installed and choose \'Allow only while using the app\'\n4. Come back here: Privamatic checks again\n\nFor apps that came with your phone, Android may say basic features stop working. That\'s usually only true for maps and emergency features.</string>
++
+     <!-- ============================================================ -->
+     <!-- PRIVACY TIPS — ISSUE-AWARE (12) -->
+     <!-- ============================================================ -->
+@@ -1031,6 +1078,9 @@
+         <item quantity="other">+%d pts to your score</item>
+     </plurals>
+     <string name="fmt_quick_win_also_fixes">Includes %1$s (+%2$d), which turns off with it</string>
++    <string name="fmt_quick_win_usb_debugging_only">Need developer options? Turn off just USB debugging instead: +%d.</string>
++    <string name="copy_intent_nearest_page">Opened the closest Settings page this phone has</string>
++    <string name="copy_intent_unavailable">Can\'t open Settings on this phone</string>
+ 
+     <!-- ============================================================ -->
+     <!-- HISTORY SCREEN -->
+diff --git a/app/src/test/java/com/techtrest/privamatic/StockSafeAdviceTest.kt b/app/src/test/java/com/techtrest/privamatic/StockSafeAdviceTest.kt
+index ba581a9..94bc19c 100644
+--- a/app/src/test/java/com/techtrest/privamatic/StockSafeAdviceTest.kt
++++ b/app/src/test/java/com/techtrest/privamatic/StockSafeAdviceTest.kt
+@@ -98,4 +98,36 @@ class StockSafeAdviceTest {
+         // The result snackbar reports it (v1.6 section 4.2).
+         assertTrue(strings.filterValues { "rescan to see" in it.lowercase() }.keys.isEmpty())
+     }
++
++    // v1.6 run 4: the new Actions' copy (Oliver's calls 3 and 13)
++
++    private val newActionStrings = listOf(
++        "quick_win_set_screen_lock_instructions",
++        "quick_win_set_up_biometrics_instructions",
++        "quick_win_turn_off_usb_debugging_instructions",
++        "quick_win_turn_on_vpn_description",
++        "quick_win_turn_on_vpn_instructions",
++        "fmt_quick_win_review_background_location_description",
++        "quick_win_review_background_location_instructions"
++    )
++
++    @Test
++    fun `VPN copy says what a VPN hides from whom and names no provider`() {
++        val t = text("quick_win_turn_on_vpn_description").replace("\\'", "'")
++        assertTrue(t, "hides your traffic from the network you're on" in t)
++        assertTrue(t, "doesn't hide it from the vpn provider" in t)
++        val all = t + text("quick_win_turn_on_vpn_instructions")
++        for (provider in listOf("mullvad", "proton", "nord", "express", "ivpn", "surfshark", "windscribe")) {
++            assertFalse(provider, provider in all)
++        }
++    }
++
++    @Test
++    fun `new Action texts never suggest disabling or uninstalling, and have no exclamation marks`() {
++        for (name in newActionStrings) {
++            assertFalse(name, "disabl" in text(name))
++            assertFalse(name, "uninstall" in text(name))
++            assertFalse(name, '!' in text(name))
++        }
++    }
+ }
+diff --git a/app/src/test/java/com/techtrest/privamatic/data/FixListTest.kt b/app/src/test/java/com/techtrest/privamatic/data/FixListTest.kt
+new file mode 100644
+index 0000000..e4fe09c
+--- /dev/null
++++ b/app/src/test/java/com/techtrest/privamatic/data/FixListTest.kt
+@@ -0,0 +1,252 @@
++package com.techtrest.privamatic.data
++
++import android.content.Context
++import com.techtrest.privamatic.data.model.PrivacyCheck
++import com.techtrest.privamatic.data.model.PrivacyIssue
++import com.techtrest.privamatic.data.model.PrivacyScore
++import com.techtrest.privamatic.data.model.QuickWin
++import com.techtrest.privamatic.data.model.QuickWinType
++import com.techtrest.privamatic.data.scanner.PrivacyScoreCalculator
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.mockito.Mockito.mock
++
++/**
++ * v1.6 run 4 (spec docs/decisions/v1.6-fix-to-result.md, 4.1): Actions are every fixable
++ * deduction, ranked by what the scan deducted (trust-adjusted), with combined gains only where
++ * the scorer guarantees them, and never an Action for an app that came with the phone.
++ */
++class FixListTest {
++
++    private val context: Context = mock(Context::class.java)
++
++    private fun fail(check: PrivacyCheck, points: Int? = null, vararg packages: String) = PrivacyIssue(
++        check = check, isSecure = false, currentStatus = "",
++        customPointDeduction = points, flaggedPackages = packages.toList()
++    )
++
++    private fun pass(check: PrivacyCheck) = PrivacyIssue(check = check, isSecure = true, currentStatus = "")
++
++    private fun unknown(check: PrivacyCheck) = PrivacyIssue(
++        check = check, isSecure = false, isUnknown = true, currentStatus = "", customPointDeduction = 0
++    )
++
++    private fun score(vararg issues: PrivacyIssue): PrivacyScore =
++        PrivacyScoreCalculator.calculateScore(issues.toList(), 15)
++
++    private fun wins(vararg issues: PrivacyIssue): List<QuickWin> =
++        QuickWinsDetector.detectQuickWins(score(*issues), context)
++
++    private fun List<QuickWin>.of(type: QuickWinType): QuickWin? = singleOrNull { it.type == type }
++
++    // ===== Gain = what the scan deducted, trust-adjusted =====
++
++    @Test
++    fun `three untrusted notification listeners show +15, not +5`() {
++        val raw = score(fail(PrivacyCheck.NOTIFICATION_LISTENER, 15, "a", "b", "c"))
++        val adjusted = TrustedAppsAdjuster.computeAdjustedScore(raw, emptySet())
++        val win = QuickWinsDetector.detectQuickWins(adjusted, context)
++            .of(QuickWinType.REVOKE_NOTIFICATION_LISTENERS)!!
++        assertEquals(15, win.impact)
++    }
++
++    @Test
++    fun `one of three listeners trusted shows +10`() {
++        val raw = score(fail(PrivacyCheck.NOTIFICATION_LISTENER, 15, "a", "b", "c"))
++        val adjusted = TrustedAppsAdjuster.computeAdjustedScore(raw, setOf("a"))
++        val win = QuickWinsDetector.detectQuickWins(adjusted, context)
++            .of(QuickWinType.REVOKE_NOTIFICATION_LISTENERS)!!
++        assertEquals(10, win.impact)
++    }
++
++    @Test
++    fun `every listener trusted shows no Action`() {
++        val raw = score(fail(PrivacyCheck.NOTIFICATION_LISTENER, 15, "a", "b", "c"))
++        val adjusted = TrustedAppsAdjuster.computeAdjustedScore(raw, setOf("a", "b", "c"))
++        assertNull(QuickWinsDetector.detectQuickWins(adjusted, context).of(QuickWinType.REVOKE_NOTIFICATION_LISTENERS))
++    }
++
++    @Test
++    fun `accessibility, device admin and background location gains come from the issue`() {
++        val w = wins(
++            fail(PrivacyCheck.ACCESSIBILITY_SERVICE, 10, "a", "b"),
++            fail(PrivacyCheck.DEVICE_ADMIN, 6, "c", "d"),
++            fail(PrivacyCheck.BACKGROUND_LOCATION_APPS, 12, "e", "f", "g")
++        )
++        assertEquals(10, w.of(QuickWinType.REVOKE_ACCESSIBILITY_SERVICES)!!.impact)
++        assertEquals(6, w.of(QuickWinType.REVOKE_DEVICE_ADMINS)!!.impact)
++        assertEquals(12, w.of(QuickWinType.REVIEW_BACKGROUND_LOCATION)!!.impact)
++    }
++
++    @Test
++    fun `every Action's gain is what the scan deducted for what it clears`() {
++        val issues = listOf(
++            fail(PrivacyCheck.SCREEN_LOCK),
++            fail(PrivacyCheck.NOTIFICATION_LISTENER, 15, "a", "b", "c"),
++            fail(PrivacyCheck.VPN_CONNECTION),
++            fail(PrivacyCheck.PRIVATE_DNS, 3),
++            fail(PrivacyCheck.DEVELOPER_OPTIONS),
++            fail(PrivacyCheck.USB_DEBUGGING),
++            fail(PrivacyCheck.DEFAULT_BROWSER),
++            fail(PrivacyCheck.FACEBOOK_APP, 1, "com.facebook.katana")
++        )
++        for (win in wins(*issues.toTypedArray())) {
++            val cleared = listOfNotNull(win.relatedIssue) + win.alsoFixes
++            assertEquals(win.type.name, cleared.sumOf { it.pointDeduction }, win.impact)
++            assertTrue(win.type.name, cleared.all { it in issues })
++        }
++    }
++
++    @Test
++    fun `an Action that gains nothing is not shown`() {
++        // An unknown result costs 0 points, so clearing it would show +0
++        val w = wins(unknown(PrivacyCheck.SCREEN_LOCK), unknown(PrivacyCheck.VPN_CONNECTION))
++        assertTrue(w.toString(), w.isEmpty())
++    }
++
++    // ===== New Actions =====
++
++    @Test
++    fun `screen lock Action shows its deduction when there is no lock`() {
++        assertEquals(11, wins(fail(PrivacyCheck.SCREEN_LOCK)).of(QuickWinType.SET_SCREEN_LOCK)!!.impact)
++        assertNull(wins(pass(PrivacyCheck.SCREEN_LOCK)).of(QuickWinType.SET_SCREEN_LOCK))
++    }
++
++    @Test
++    fun `no Biometrics Action while there is no screen lock`() {
++        val w = wins(fail(PrivacyCheck.SCREEN_LOCK), fail(PrivacyCheck.BIOMETRIC_AUTH))
++        assertNull(w.of(QuickWinType.SET_UP_BIOMETRICS))
++        assertTrue(w.of(QuickWinType.SET_SCREEN_LOCK) != null)
++    }
++
++    @Test
++    fun `no Biometrics Action while the screen lock is unknown`() {
++        assertNull(wins(unknown(PrivacyCheck.SCREEN_LOCK), fail(PrivacyCheck.BIOMETRIC_AUTH)).of(QuickWinType.SET_UP_BIOMETRICS))
++    }
++
++    @Test
++    fun `Biometrics Action once the screen lock passes`() {
++        val win = wins(pass(PrivacyCheck.SCREEN_LOCK), fail(PrivacyCheck.BIOMETRIC_AUTH)).of(QuickWinType.SET_UP_BIOMETRICS)!!
++        assertEquals(2, win.impact)
++    }
++
++    @Test
++    fun `USB debugging Action only when Developer options has no Action`() {
++        val alone = wins(pass(PrivacyCheck.DEVELOPER_OPTIONS), fail(PrivacyCheck.USB_DEBUGGING))
++        assertEquals(4, alone.of(QuickWinType.TURN_OFF_USB_DEBUGGING)!!.impact)
++
++        val withDevOptions = wins(fail(PrivacyCheck.DEVELOPER_OPTIONS), fail(PrivacyCheck.USB_DEBUGGING))
++        assertNull(withDevOptions.of(QuickWinType.TURN_OFF_USB_DEBUGGING))
++        assertEquals(5, withDevOptions.of(QuickWinType.DISABLE_DEVELOPER_OPTIONS)!!.impact)
++
++        // Android 17: Developer options unknown, USB debugging confirmed on by USB_STATE
++        val devUnknown = wins(unknown(PrivacyCheck.DEVELOPER_OPTIONS), fail(PrivacyCheck.USB_DEBUGGING))
++        assertEquals(4, devUnknown.of(QuickWinType.TURN_OFF_USB_DEBUGGING)!!.impact)
++    }
++
++    @Test
++    fun `VPN Action includes Private DNS's full deduction, shown once on the VPN`() {
++        val w = wins(fail(PrivacyCheck.VPN_CONNECTION), fail(PrivacyCheck.PRIVATE_DNS))
++        val vpn = w.of(QuickWinType.TURN_ON_VPN)!!
++        assertEquals(7 + 6, vpn.impact)
++        assertEquals(listOf(PrivacyCheck.PRIVATE_DNS), vpn.alsoFixes.map { it.check })
++        // Private DNS keeps its own Action at its own points; nothing else carries the 13
++        assertEquals(6, w.of(QuickWinType.ENABLE_PRIVATE_DNS)!!.impact)
++    }
++
++    @Test
++    fun `VPN Action includes Private DNS's partial deduction`() {
++        val vpn = wins(fail(PrivacyCheck.VPN_CONNECTION), fail(PrivacyCheck.PRIVATE_DNS, 3)).of(QuickWinType.TURN_ON_VPN)!!
++        assertEquals(7 + 3, vpn.impact)
++    }
++
++    @Test
++    fun `VPN Action is its own points while Private DNS passes`() {
++        val vpn = wins(fail(PrivacyCheck.VPN_CONNECTION), pass(PrivacyCheck.PRIVATE_DNS)).of(QuickWinType.TURN_ON_VPN)!!
++        assertEquals(7, vpn.impact)
++        assertTrue(vpn.alsoFixes.isEmpty())
++    }
++
++    // ===== Ranking =====
++
++    @Test
++    fun `Actions sort by gain, highest first`() {
++        val w = wins(
++            fail(PrivacyCheck.DEFAULT_BROWSER),
++            fail(PrivacyCheck.SCREEN_LOCK),
++            fail(PrivacyCheck.NOTIFICATION_LISTENER, 15, "a", "b", "c"),
++            fail(PrivacyCheck.VPN_CONNECTION),
++            pass(PrivacyCheck.PRIVATE_DNS)
++        )
++        assertEquals(
++            listOf(
++                QuickWinType.REVOKE_NOTIFICATION_LISTENERS,
++                QuickWinType.SET_SCREEN_LOCK,
++                QuickWinType.TURN_ON_VPN,
++                QuickWinType.REPLACE_BROWSER
++            ),
++            w.map { it.type }
++        )
++    }
++
++    @Test
++    fun `ties keep the fixed order, security first`() {
++        val w = wins(
++            fail(PrivacyCheck.DEFAULT_KEYBOARD),
++            fail(PrivacyCheck.BACKGROUND_LOCATION_APPS, 4, "a"),
++            fail(PrivacyCheck.DEFAULT_BROWSER),
++            pass(PrivacyCheck.DEVELOPER_OPTIONS),
++            fail(PrivacyCheck.USB_DEBUGGING)
++        )
++        assertEquals(
++            listOf(
++                QuickWinType.TURN_OFF_USB_DEBUGGING, // 4, security
++                QuickWinType.REVIEW_BACKGROUND_LOCATION, // 4
++                QuickWinType.REPLACE_BROWSER, // 3, before the keyboard as today
++                QuickWinType.REPLACE_KEYBOARD // 3
++            ),
++            w.map { it.type }
++        )
++    }
++
++    // ===== Hard rule: nothing for Play Services or apps that came with the phone =====
++
++    @Test
++    fun `no Action for Play Services, encryption, security patch or old target SDK`() {
++        val w = wins(
++            fail(PrivacyCheck.GOOGLE_PLAY_SERVICES),
++            fail(PrivacyCheck.DEVICE_ENCRYPTION),
++            fail(PrivacyCheck.SECURITY_PATCH),
++            fail(PrivacyCheck.OLD_TARGET_SDK, 3, "x", "y", "z")
++        )
++        assertTrue(w.toString(), w.isEmpty())
++    }
++
++    @Test
++    fun `no Action for any app that came with the phone`() {
++        val preinstalled = PrivacyCheck.entries.filter { it.packageName != null && it.pointDeduction > 0 }
++        assertTrue(preinstalled.isNotEmpty())
++        val issues = preinstalled.map {
++            PrivacyIssue(
++                check = it, isSecure = false, currentStatus = "", isSystemApp = true,
++                flaggedPackages = listOf(it.packageName!!)
++            )
++        }
++        val w = QuickWinsDetector.detectQuickWins(score(*issues.toTypedArray()), context)
++        assertTrue(w.toString(), w.isEmpty())
++    }
++
++    @Test
++    fun `a user-installed app keeps its uninstall Action`() {
++        val facebook = PrivacyIssue(
++            check = PrivacyCheck.FACEBOOK_APP, isSecure = false, currentStatus = "",
++            isSystemApp = false, flaggedPackages = listOf("com.facebook.katana")
++        )
++        val win = wins(facebook).single()
++        assertEquals(QuickWinType.UNINSTALL_APP, win.type)
++        assertFalse(win.relatedIssue!!.isSystemApp)
++    }
++}
+diff --git a/app/src/test/java/com/techtrest/privamatic/data/QuickWinsDetectorTest.kt b/app/src/test/java/com/techtrest/privamatic/data/QuickWinsDetectorTest.kt
+index 59e83ee..f6a4dab 100644
+--- a/app/src/test/java/com/techtrest/privamatic/data/QuickWinsDetectorTest.kt
++++ b/app/src/test/java/com/techtrest/privamatic/data/QuickWinsDetectorTest.kt
+@@ -78,7 +78,7 @@ class QuickWinsDetectorTest {
+             issue(PrivacyCheck.DEVELOPER_OPTIONS, isSecure = false),
+             issue(PrivacyCheck.USB_DEBUGGING, isSecure = false)
+         ))!!
+-        val browser = QuickWin(QuickWinType.REPLACE_BROWSER, PrivacyCheck.DEFAULT_BROWSER)
++        val browser = QuickWin(QuickWinType.REPLACE_BROWSER, issue(PrivacyCheck.DEFAULT_BROWSER, isSecure = false))
+ 
+         // 1 + 4 = 5 now outranks the browser's 3; alone, Dev Options (1) would sort last.
+         assertEquals(devOptions, listOf(browser, devOptions).sortedByDescending { it.impact }.first())
+diff --git a/app/src/test/java/com/techtrest/privamatic/ui/utils/IntentHelperTest.kt b/app/src/test/java/com/techtrest/privamatic/ui/utils/IntentHelperTest.kt
+new file mode 100644
+index 0000000..68f6707
+--- /dev/null
++++ b/app/src/test/java/com/techtrest/privamatic/ui/utils/IntentHelperTest.kt
+@@ -0,0 +1,85 @@
++package com.techtrest.privamatic.ui.utils
++
++import android.content.ActivityNotFoundException
++import android.provider.Settings
++import com.techtrest.privamatic.data.model.ActionType
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.mockito.Mockito.mock
++
++/** Spec section 5: each settings button tries its chain and falls through on any refusal. */
++class IntentHelperTest {
++
++    @Test
++    fun `the chain falls through on SecurityException`() {
++        val tried = mutableListOf<String>()
++        val opened = IntentHelper.launchFirst(listOf("specific", "fallback")) {
++            tried += it
++            if (it == "specific") throw SecurityException("needs a system permission")
++        }
++        assertEquals(1, opened)
++        assertEquals(listOf("specific", "fallback"), tried)
++    }
++
++    @Test
++    fun `the chain falls through on ActivityNotFoundException`() {
++        val opened = IntentHelper.launchFirst(listOf("a", "b", "c")) {
++            if (it == "a") throw mock(ActivityNotFoundException::class.java)
++            if (it == "b") throw SecurityException()
++        }
++        assertEquals(2, opened)
++    }
++
++    @Test
++    fun `nothing opens when every step refuses`() {
++        assertNull(IntentHelper.launchFirst(listOf("a", "b")) { throw SecurityException() })
++    }
++
++    @Test
++    fun `the first page that opens wins`() {
++        assertEquals(0, IntentHelper.launchFirst(listOf("a", "b")) { })
++    }
++
++    @Test
++    fun `screen lock opens the set-lock page, then security, then Settings`() {
++        assertEquals(
++            listOf("android.app.action.SET_NEW_PASSWORD", Settings.ACTION_SECURITY_SETTINGS, Settings.ACTION_SETTINGS),
++            IntentHelper.chainFor(ActionType.SCREEN_LOCK_SETTINGS, null, 28).map { it.action }
++        )
++    }
++
++    @Test
++    fun `biometrics enrol depends on the Android version`() {
++        fun chain(sdk: Int) = IntentHelper.chainFor(ActionType.BIOMETRIC_ENROLL, null, sdk).map { it.action }
++        assertEquals(Settings.ACTION_BIOMETRIC_ENROLL, chain(30).first())
++        @Suppress("DEPRECATION")
++        assertEquals(Settings.ACTION_FINGERPRINT_ENROLL, chain(29).first())
++        assertEquals(Settings.ACTION_SECURITY_SETTINGS, chain(27).first())
++    }
++
++    @Test
++    fun `VPN opens VPN settings, then network settings`() {
++        assertEquals(
++            listOf(Settings.ACTION_VPN_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SETTINGS),
++            IntentHelper.chainFor(ActionType.VPN_SETTINGS, null, 35).map { it.action }
++        )
++    }
++
++    @Test
++    fun `system update is tried only through a real system handler`() {
++        val first = IntentHelper.chainFor(ActionType.SYSTEM_UPDATE, null, 35).first()
++        assertEquals("android.settings.SYSTEM_UPDATE_SETTINGS", first.action)
++        assertTrue(first.needsSystemHandler)
++    }
++
++    @Test
++    fun `every action has a page to try, and none asks for a password complexity`() {
++        for (type in ActionType.entries) for (sdk in listOf(26, 28, 29, 30, 37)) {
++            val chain = IntentHelper.chainFor(type, "com.example", sdk)
++            assertTrue("$type on $sdk", chain.isNotEmpty())
++            assertTrue("$type on $sdk", chain.none { "PASSWORD_COMPLEXITY" in it.toString() })
++        }
++    }
++}
+diff --git a/app/src/test/java/com/techtrest/privamatic/ui/viewmodel/PrivacyViewModelScanTest.kt b/app/src/test/java/com/techtrest/privamatic/ui/viewmodel/PrivacyViewModelScanTest.kt
+index 2b1501b..cbd4513 100644
+--- a/app/src/test/java/com/techtrest/privamatic/ui/viewmodel/PrivacyViewModelScanTest.kt
++++ b/app/src/test/java/com/techtrest/privamatic/ui/viewmodel/PrivacyViewModelScanTest.kt
+@@ -390,4 +390,29 @@ class PrivacyViewModelScanTest {
+         val ms = (System.nanoTime() - start) / 1_000_000
+         assertTrue("$ms ms", ms >= 800)
+     }
++
++    // v1.6 run 4: Actions show what the trust-adjusted scan deducted (spec 4.1, rule 3)
++
++    private val threeListeners = score(fail(listeners, 15, "a", "b", "c"))
++
++    private fun List<com.techtrest.privamatic.data.model.QuickWin>.listenerGain() =
++        single { it.relatedCheck == listeners }.impact
++
++    @Test
++    fun `three untrusted listener apps show +15 in Actions, one trusted +10`() = scanTest(first = threeListeners) {
++        assertEquals(15, vm.filteredQuickWins.value.listenerGain())
++        trusted.value = setOf("a")
++        withTimeout(5_000) { vm.filteredQuickWins.first { it.listenerGain() == 10 } }
++        trusted.value = setOf("a", "b", "c")
++        withTimeout(5_000) { vm.filteredQuickWins.first { list -> list.none { it.relatedCheck == listeners } } }
++    }
++
++    @Test
++    fun `a finished scan's Actions carry the trust-adjusted gain`() = scanTest(first = threeListeners) {
++        trusted.value = setOf("b")
++        scans += { threeListeners }
++        vm.performScan(UserScan.Rescan)
++        val event = nextEvent() as ScanEvent.Finished
++        assertEquals(10, event.quickWins.listenerGain())
++    }
+ }
+diff --git a/app/src/test/java/com/techtrest/privamatic/ui/viewmodel/ScanEventTest.kt b/app/src/test/java/com/techtrest/privamatic/ui/viewmodel/ScanEventTest.kt
+index 6a60965..c258d9e 100644
+--- a/app/src/test/java/com/techtrest/privamatic/ui/viewmodel/ScanEventTest.kt
++++ b/app/src/test/java/com/techtrest/privamatic/ui/viewmodel/ScanEventTest.kt
+@@ -14,9 +14,11 @@ import org.junit.Test
+ /** The open Quick Win page after a finished scan, whatever started that scan. */
+ class ScanEventTest {
+ 
+-    private val wifi = QuickWin(QuickWinType.DISABLE_WIFI_SCANNING, PrivacyCheck.WIFI_SCANNING)
++    private fun failing(check: PrivacyCheck) = PrivacyIssue(check, isSecure = false, currentStatus = "")
++
++    private val wifi = QuickWin(QuickWinType.DISABLE_WIFI_SCANNING, failing(PrivacyCheck.WIFI_SCANNING))
+     private val developer = QuickWin(
+-        QuickWinType.DISABLE_DEVELOPER_OPTIONS, PrivacyCheck.DEVELOPER_OPTIONS,
++        QuickWinType.DISABLE_DEVELOPER_OPTIONS, failing(PrivacyCheck.DEVELOPER_OPTIONS),
+         alsoFixes = listOf(PrivacyIssue(PrivacyCheck.USB_DEBUGGING, isSecure = false, currentStatus = ""))
+     )
+ 
+@@ -46,8 +48,8 @@ class ScanEventTest {
+ 
+     @Test
+     fun `another app's uninstall Action doesn't keep the page open`() {
+-        val chrome = QuickWin(QuickWinType.UNINSTALL_APP, PrivacyCheck.GOOGLE_CHROME)
+-        val maps = QuickWin(QuickWinType.UNINSTALL_APP, PrivacyCheck.GOOGLE_MAPS)
++        val chrome = QuickWin(QuickWinType.UNINSTALL_APP, failing(PrivacyCheck.GOOGLE_CHROME))
++        val maps = QuickWin(QuickWinType.UNINSTALL_APP, failing(PrivacyCheck.GOOGLE_MAPS))
+         assertNull(finished(UserScan.Rescan, maps).updated(chrome))
+     }
+ }
