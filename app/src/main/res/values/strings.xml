@@ -630,7 +630,7 @@
     <string name="fmt_quick_win_review_background_location_description">Apps that can see your location all the time: %d. Set each one to \'Allow only while using the app\', unless it truly needs more.</string>
     <string name="quick_win_review_background_location_action">Open location permissions</string>
     <string name="quick_win_review_background_location_short">Location access</string>
-    <string name="quick_win_review_background_location_instructions">Steps:\n1. Tap \'Open location permissions\'\n2. Tap \'App location permissions\'\n3. Under \'Allowed all the time\', tap each app you installed and choose \'Allow only while using the app\'\n4. Come back here: Privamatic checks again\n\nFor apps that came with your phone, Android may say basic features stop working. That\'s usually only true for maps and emergency features.</string>
+    <string name="quick_win_review_background_location_instructions">Steps:\n1. Tap \'Open location permissions\'\n2. Tap \'App location permissions\'\n3. Under \'Allowed all the time\', tap each app you installed and haven\'t trusted in Privamatic, and choose \'Allow only while using the app\'\n4. Come back here: Privamatic checks again\n\nFor apps that came with your phone, Android may say basic features stop working. That\'s usually only true for maps and emergency features.</string>
 
     <!-- ============================================================ -->
     <!-- PRIVACY TIPS — ISSUE-AWARE (12) -->

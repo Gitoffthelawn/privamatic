@@ -415,4 +415,26 @@ class PrivacyViewModelScanTest {
         val event = nextEvent() as ScanEvent.Finished
         assertEquals(10, event.quickWins.listenerGain())
     }
+
+    // Review round 1, L3: during a scan, Actions keep the trust set of the score on screen
+
+    @Test
+    fun `trusting an app during a scan changes Actions and score together, when the scan ends`() =
+        scanTest(first = threeListeners) {
+            val gate = Gate()
+            scans += { gate.pass(); threeListeners }
+            vm.performScan(UserScan.Rescan)
+            withTimeout(5_000) { gate.entered.await() }
+            val scoreBefore = shownScore
+
+            trusted.value = setOf("a")
+            delay(50)
+            assertEquals("score waits for the scan", scoreBefore, shownScore)
+            assertEquals("Actions wait with it", 15, vm.filteredQuickWins.value.listenerGain())
+
+            gate.release.complete(Unit)
+            nextEvent()
+            withTimeout(5_000) { vm.filteredQuickWins.first { it.listenerGain() == 10 } }
+            assertEquals(scoreBefore + 5, shownScore)
+        }
 }

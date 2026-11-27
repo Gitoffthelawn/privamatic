@@ -66,10 +66,18 @@ object IntentHelper {
             opened == null -> showToast(context, R.string.copy_intent_unavailable)
             else -> {
                 if (onReturn != null) pendingReturn = onReturn
-                if (opened > 0) showToast(context, R.string.copy_intent_nearest_page)
+                if (showsNearestPageToast(chain, opened)) showToast(context, R.string.copy_intent_nearest_page)
             }
         }
     }
+
+    /**
+     * Whether opening step [opened] of [chain] gets the "closest Settings page" toast: only when
+     * a more specific page failed and the chain ended on the top-level Settings page. A fallback
+     * spec section 5 names (Security, Network, Default apps …) is a normal landing, no toast.
+     */
+    internal fun showsNearestPageToast(chain: List<SettingsTarget>, opened: Int): Boolean =
+        opened > 0 && chain[opened].action == Settings.ACTION_SETTINGS
 
     /**
      * Tries [chain] in order and returns the index of the step that started, or null if none

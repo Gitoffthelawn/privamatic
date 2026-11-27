@@ -24,12 +24,16 @@ object QuickWinsDetector {
 
     /**
      * Every fix the user can make in Settings for what [privacyScore] deducts, highest gain
-     * first. Pass the trust-adjusted score: gains are the issues' deductions, so trusted apps
-     * count for nothing and an Action that would gain nothing is left out. Ties keep the order
-     * below (security first). Never an Action for Play Services or an app that came with the
-     * phone (v1.6 hard rule).
+     * first. Pass the trust-adjusted score and the [trusted] set it was adjusted with: gains
+     * are the issues' deductions, so trusted apps count for nothing and an Action that would
+     * gain nothing is left out. Ties keep the order below (security first). Never an Action
+     * for Play Services or an app that came with the phone (v1.6 hard rule).
      */
-    fun detectQuickWins(privacyScore: PrivacyScore, context: Context): List<QuickWin> {
+    fun detectQuickWins(
+        privacyScore: PrivacyScore,
+        context: Context,
+        trusted: Set<String> = emptySet()
+    ): List<QuickWin> {
         val quickWins = mutableListOf<QuickWin>()
         val developerOptions = checkDeveloperOptions(privacyScore)
 
@@ -42,7 +46,7 @@ object QuickWinsDetector {
         checkNotificationListeners(privacyScore)?.let { quickWins.add(it) }
         checkAccessibilityServices(privacyScore)?.let { quickWins.add(it) }
         checkDeviceAdmins(privacyScore)?.let { quickWins.add(it) }
-        checkBackgroundLocation(privacyScore)?.let { quickWins.add(it) }
+        checkBackgroundLocation(privacyScore, trusted)?.let { quickWins.add(it) }
 
         // Settings toggles
         checkVpn(privacyScore)?.let { quickWins.add(it) }
@@ -128,9 +132,14 @@ object QuickWinsDetector {
         } else null
     }
 
-    private fun checkBackgroundLocation(privacyScore: PrivacyScore): QuickWin? =
+    private fun checkBackgroundLocation(privacyScore: PrivacyScore, trusted: Set<String>): QuickWin? =
         failing(privacyScore, PrivacyCheck.BACKGROUND_LOCATION_APPS)?.let {
-            QuickWin(type = QuickWinType.REVIEW_BACKGROUND_LOCATION, relatedIssue = it)
+            QuickWin(
+                type = QuickWinType.REVIEW_BACKGROUND_LOCATION,
+                relatedIssue = it,
+                // The apps its gain counts: trusted ones cost nothing, so they aren't named
+                appCount = it.flaggedPackages.count { pkg -> pkg !in trusted }
+            )
         }
 
     // ===== SETTINGS TOGGLES =====

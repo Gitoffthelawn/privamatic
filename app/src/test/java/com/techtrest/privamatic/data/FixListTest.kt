@@ -249,4 +249,22 @@ class FixListTest {
         assertEquals(QuickWinType.UNINSTALL_APP, win.type)
         assertFalse(win.relatedIssue!!.isSystemApp)
     }
+
+    // Review round 1, L2: the location Action names the same apps its gain counts
+
+    @Test
+    fun `background location counts only untrusted apps, like its gain`() {
+        val raw = score(fail(PrivacyCheck.BACKGROUND_LOCATION_APPS, 8, "a", "b"))
+        val before = QuickWinsDetector.detectQuickWins(raw, context, emptySet())
+            .of(QuickWinType.REVIEW_BACKGROUND_LOCATION)!!
+        assertEquals(2, before.appCount)
+        assertEquals(8, before.impact)
+
+        val trusted = setOf("a")
+        val after = QuickWinsDetector.detectQuickWins(
+            TrustedAppsAdjuster.computeAdjustedScore(raw, trusted), context, trusted
+        ).of(QuickWinType.REVIEW_BACKGROUND_LOCATION)!!
+        assertEquals(1, after.appCount)
+        assertEquals(4, after.impact)
+    }
 }

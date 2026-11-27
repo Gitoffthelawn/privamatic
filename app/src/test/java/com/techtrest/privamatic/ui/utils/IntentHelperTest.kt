@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.provider.Settings
 import com.techtrest.privamatic.data.model.ActionType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,6 +81,31 @@ class IntentHelperTest {
             val chain = IntentHelper.chainFor(type, "com.example", sdk)
             assertTrue("$type on $sdk", chain.isNotEmpty())
             assertTrue("$type on $sdk", chain.none { "PASSWORD_COMPLEXITY" in it.toString() })
+        }
+    }
+
+    // Review round 1, M1: a fallback section 5 names is a normal landing; only the top-level
+    // Settings page gets the "closest Settings page" toast
+
+    @Test
+    fun `no toast when a three-step chain opens its named fallback`() {
+        val chain = IntentHelper.chainFor(ActionType.VPN_SETTINGS, null, 35)
+        assertEquals(3, chain.size)
+        assertFalse(IntentHelper.showsNearestPageToast(chain, 1))
+    }
+
+    @Test
+    fun `no toast for the first page`() {
+        val chain = IntentHelper.chainFor(ActionType.SCREEN_LOCK_SETTINGS, null, 28)
+        assertFalse(IntentHelper.showsNearestPageToast(chain, 0))
+    }
+
+    @Test
+    fun `toast when the chain ends at the top-level Settings page`() {
+        for (type in listOf(ActionType.VPN_SETTINGS, ActionType.SCREEN_LOCK_SETTINGS, ActionType.NOTIFICATION_LISTENER)) {
+            val chain = IntentHelper.chainFor(type, null, 35)
+            assertEquals(Settings.ACTION_SETTINGS, chain.last().action)
+            assertTrue("$type", IntentHelper.showsNearestPageToast(chain, chain.lastIndex))
         }
     }
 }

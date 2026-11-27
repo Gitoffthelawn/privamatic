@@ -239,7 +239,9 @@ data class QuickWin(
      * Other currently failing checks this one fix also clears (turning off Developer options
      * also turns off USB debugging). Their points count towards [impact].
      */
-    val alsoFixes: List<PrivacyIssue> = emptyList()
+    val alsoFixes: List<PrivacyIssue> = emptyList(),
+    /** How many apps this fix is about, where its text names a count (background location). */
+    val appCount: Int? = null
 ) {
     val relatedCheck: PrivacyCheck?
         get() = relatedIssue?.check
@@ -265,7 +267,7 @@ data class QuickWin(
     /** The "What this does" text; background location names how many apps it is about. */
     fun displayDescription(context: Context): String = when (type) {
         QuickWinType.REVIEW_BACKGROUND_LOCATION ->
-            context.getString(type.description, relatedIssue?.flaggedPackages?.size ?: 0)
+            context.getString(type.description, appCount ?: 0)
         else -> context.getString(type.description)
     }
 
