@@ -14,9 +14,11 @@ import org.junit.Test
 /** The open Quick Win page after a finished scan, whatever started that scan. */
 class ScanEventTest {
 
-    private val wifi = QuickWin(QuickWinType.DISABLE_WIFI_SCANNING, PrivacyCheck.WIFI_SCANNING)
+    private fun failing(check: PrivacyCheck) = PrivacyIssue(check, isSecure = false, currentStatus = "")
+
+    private val wifi = QuickWin(QuickWinType.DISABLE_WIFI_SCANNING, failing(PrivacyCheck.WIFI_SCANNING))
     private val developer = QuickWin(
-        QuickWinType.DISABLE_DEVELOPER_OPTIONS, PrivacyCheck.DEVELOPER_OPTIONS,
+        QuickWinType.DISABLE_DEVELOPER_OPTIONS, failing(PrivacyCheck.DEVELOPER_OPTIONS),
         alsoFixes = listOf(PrivacyIssue(PrivacyCheck.USB_DEBUGGING, isSecure = false, currentStatus = ""))
     )
 
@@ -46,8 +48,8 @@ class ScanEventTest {
 
     @Test
     fun `another app's uninstall Action doesn't keep the page open`() {
-        val chrome = QuickWin(QuickWinType.UNINSTALL_APP, PrivacyCheck.GOOGLE_CHROME)
-        val maps = QuickWin(QuickWinType.UNINSTALL_APP, PrivacyCheck.GOOGLE_MAPS)
+        val chrome = QuickWin(QuickWinType.UNINSTALL_APP, failing(PrivacyCheck.GOOGLE_CHROME))
+        val maps = QuickWin(QuickWinType.UNINSTALL_APP, failing(PrivacyCheck.GOOGLE_MAPS))
         assertNull(finished(UserScan.Rescan, maps).updated(chrome))
     }
 }

@@ -107,6 +107,17 @@ It is the real guard. The allow and deny lists are a convenience.
 
 ## Runs
 
+### 2026-11-27 — v1.6 run 4: fix list (`feat/fix-list`, risky: scoring source of truth)
+
+- [x] Inbox empty; Oliver pasted one ROADMAP UPDATE block in the chat (one STATE: line): ticked the install item in Next and noted it under the 27 Nov rules run.
+- [x] `chore/install-device-verify-rules`: Oliver's copy of the agent file committed, `scripts/device-verify.md.proposed` deleted, merged into `master` `--no-ff` (`6e8e94e`). The merge commit was built with `git merge-tree`/`commit-tree` while the branch was checked out, because switching to `master` first would have rewritten the read-only agent file. Not pushed.
+- [x] Built per spec 4.1 and Oliver's calls: Actions from every fixable deduction; gain = the trust-adjusted issue's deduction plus `alsoFixes` (`QuickWin.relatedIssue`, no points table); gain-0 Actions dropped; detection runs on the adjusted score and again on trust changes (replaces the trust filter). New: Screen lock, Biometrics (only while the screen lock passes, call 1), USB debugging (only without a Developer options tile), VPN (includes Private DNS's current deduction, call 4; copy per call 3, no provider), Background location. Security patch: row button "Check for updates" only (call 2). `IntentHelper` is a chain per action that moves on at `ActivityNotFoundException` and `SecurityException`; no `EXTRA_PASSWORD_COMPLEXITY`.
+- [x] Tests first: 32 new tests; on a skeleton (new types, no detection, old catch) 19 failed, e.g. three listeners `expected:<15> but was:<5>`, the chain threw `SecurityException`; the hard-rule tests passed already (run 1 holds). After the code: 346 tests, 0 failures.
+- [x] Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun` (346, 0 failures), `assembleDebug` pass (APK 2026-11-27 18:52, `0d1ddb4f…`).
+- [x] Own diff review against `master`: no scanner, calculator or adjuster changed, so the score can't change; one copy fix (background location steps name only apps you installed, the only ones scored).
+- [x] Found: the old Private DNS Quick Win would show +6 for a partial deduction (run 5 territory); the new gain rule already shows what is deducted.
+- [x] Found: Private DNS keeps its own Action at its own points beside the VPN's combined gain (read "show once" as: the combined total only on the VPN).
+
 ### 2026-11-27 — device-verify rules tightened (`chore/device-verify-rules`, no phone)
 
 - [x] Inbox empty; Oliver: no ROADMAP block this time. Pixel 8 busy: no device commands this run.

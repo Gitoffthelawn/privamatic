@@ -3,6 +3,7 @@ package com.techtrest.privamatic.data
 import android.content.Context
 import com.techtrest.privamatic.data.model.ActionType
 import com.techtrest.privamatic.data.model.PrivacyCheck
+import com.techtrest.privamatic.data.model.PrivacyIssue
 import com.techtrest.privamatic.data.model.PrivacyScore
 import com.techtrest.privamatic.data.model.QuickWin
 import com.techtrest.privamatic.data.model.QuickWinType
@@ -22,23 +23,33 @@ object QuickWinsDetector {
     }
 
     /**
-     * Analyzes the privacy score and returns a list of available quick wins,
-     * sorted by impact (highest first).
-     * Only includes wins where the related check is currently insecure.
+     * Every fix the user can make in Settings for what [privacyScore] deducts, highest gain
+     * first. Pass the trust-adjusted score: gains are the issues' deductions, so trusted apps
+     * count for nothing and an Action that would gain nothing is left out. Ties keep the order
+     * below (security first). Never an Action for Play Services or an app that came with the
+     * phone (v1.6 hard rule).
      */
     fun detectQuickWins(privacyScore: PrivacyScore, context: Context): List<QuickWin> {
         val quickWins = mutableListOf<QuickWin>()
+        val developerOptions = checkDeveloperOptions(privacyScore)
+
+        // System security
+        checkScreenLock(privacyScore)?.let { quickWins.add(it) }
+        checkBiometrics(privacyScore)?.let { quickWins.add(it) }
+        if (developerOptions == null) checkUsbDebugging(privacyScore)?.let { quickWins.add(it) }
 
         // System service revocations (high impact)
         checkNotificationListeners(privacyScore)?.let { quickWins.add(it) }
         checkAccessibilityServices(privacyScore)?.let { quickWins.add(it) }
         checkDeviceAdmins(privacyScore)?.let { quickWins.add(it) }
+        checkBackgroundLocation(privacyScore)?.let { quickWins.add(it) }
 
         // Settings toggles
+        checkVpn(privacyScore)?.let { quickWins.add(it) }
         checkWifiScanning(privacyScore)?.let { quickWins.add(it) }
         checkAdvertisingId(privacyScore)?.let { quickWins.add(it) }
         checkPrivateDns(privacyScore)?.let { quickWins.add(it) }
-        checkDeveloperOptions(privacyScore)?.let { quickWins.add(it) }
+        developerOptions?.let { quickWins.add(it) }
 
         // Default app replacements
         checkDefaultBrowser(privacyScore)?.let { quickWins.add(it) }
@@ -50,8 +61,40 @@ object QuickWinsDetector {
         // Installed app uninstalls
         quickWins.addAll(checkInstalledApps(privacyScore, context))
 
-        return quickWins.sortedByDescending { it.impact }
+        // sortedByDescending is stable: ties keep the order above
+        return quickWins.filter { it.impact > 0 }.sortedByDescending { it.impact }
     }
+
+    /** The failing, known issue for [check], or null. */
+    private fun failing(privacyScore: PrivacyScore, check: PrivacyCheck): PrivacyIssue? =
+        privacyScore.issues.find { it.check == check && !it.isSecure && !it.isUnknown }
+
+    private fun passes(privacyScore: PrivacyScore, check: PrivacyCheck): Boolean =
+        privacyScore.issues.any { it.check == check && it.isSecure && !it.isUnknown }
+
+    // ===== SYSTEM SECURITY =====
+
+    private fun checkScreenLock(privacyScore: PrivacyScore): QuickWin? =
+        failing(privacyScore, PrivacyCheck.SCREEN_LOCK)?.let {
+            QuickWin(type = QuickWinType.SET_SCREEN_LOCK, relatedIssue = it)
+        }
+
+    /**
+     * Only once a screen lock is set (Oliver's call 1): the enrol flow would force a lock too,
+     * and Screen lock first keeps the PIN-only choice honest.
+     */
+    private fun checkBiometrics(privacyScore: PrivacyScore): QuickWin? {
+        if (!passes(privacyScore, PrivacyCheck.SCREEN_LOCK)) return null
+        return failing(privacyScore, PrivacyCheck.BIOMETRIC_AUTH)?.let {
+            QuickWin(type = QuickWinType.SET_UP_BIOMETRICS, relatedIssue = it)
+        }
+    }
+
+    /** Only when Developer options has no Action of its own; that one includes these points. */
+    private fun checkUsbDebugging(privacyScore: PrivacyScore): QuickWin? =
+        failing(privacyScore, PrivacyCheck.USB_DEBUGGING)?.let {
+            QuickWin(type = QuickWinType.TURN_OFF_USB_DEBUGGING, relatedIssue = it)
+        }
 
     // ===== SYSTEM SERVICE REVOCATIONS =====
 
@@ -60,7 +103,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.REVOKE_NOTIFICATION_LISTENERS,
-                relatedCheck = PrivacyCheck.NOTIFICATION_LISTENER
+                relatedIssue = issue
             )
         } else null
     }
@@ -70,7 +113,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.REVOKE_ACCESSIBILITY_SERVICES,
-                relatedCheck = PrivacyCheck.ACCESSIBILITY_SERVICE
+                relatedIssue = issue
             )
         } else null
     }
@@ -80,19 +123,38 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.REVOKE_DEVICE_ADMINS,
-                relatedCheck = PrivacyCheck.DEVICE_ADMIN
+                relatedIssue = issue
             )
         } else null
     }
 
+    private fun checkBackgroundLocation(privacyScore: PrivacyScore): QuickWin? =
+        failing(privacyScore, PrivacyCheck.BACKGROUND_LOCATION_APPS)?.let {
+            QuickWin(type = QuickWinType.REVIEW_BACKGROUND_LOCATION, relatedIssue = it)
+        }
+
     // ===== SETTINGS TOGGLES =====
+
+    /**
+     * While a VPN is active the scorer passes Private DNS (NetworkSecurityChecker), so turning
+     * one on also clears Private DNS's current deduction (Oliver's call 4). Private DNS keeps
+     * its own Action at its own points.
+     */
+    private fun checkVpn(privacyScore: PrivacyScore): QuickWin? =
+        failing(privacyScore, PrivacyCheck.VPN_CONNECTION)?.let {
+            QuickWin(
+                type = QuickWinType.TURN_ON_VPN,
+                relatedIssue = it,
+                alsoFixes = listOfNotNull(failing(privacyScore, PrivacyCheck.PRIVATE_DNS))
+            )
+        }
 
     private fun checkWifiScanning(privacyScore: PrivacyScore): QuickWin? {
         val issue = privacyScore.issues.find { it.check == PrivacyCheck.WIFI_SCANNING }
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.DISABLE_WIFI_SCANNING,
-                relatedCheck = PrivacyCheck.WIFI_SCANNING
+                relatedIssue = issue
             )
         } else null
     }
@@ -102,7 +164,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.DISABLE_ADVERTISING_ID,
-                relatedCheck = PrivacyCheck.ADVERTISING_ID
+                relatedIssue = issue
             )
         } else null
     }
@@ -112,7 +174,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.ENABLE_PRIVATE_DNS,
-                relatedCheck = PrivacyCheck.PRIVATE_DNS
+                relatedIssue = issue
             )
         } else null
     }
@@ -132,7 +194,7 @@ object QuickWinsDetector {
             }
             QuickWin(
                 type = QuickWinType.DISABLE_DEVELOPER_OPTIONS,
-                relatedCheck = PrivacyCheck.DEVELOPER_OPTIONS,
+                relatedIssue = issue,
                 alsoFixes = listOfNotNull(usbDebugging)
             )
         } else null
@@ -145,7 +207,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.REPLACE_BROWSER,
-                relatedCheck = PrivacyCheck.DEFAULT_BROWSER,
+                relatedIssue = issue,
                 currentAppName = issue.appName
             )
         } else null
@@ -156,7 +218,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.REPLACE_KEYBOARD,
-                relatedCheck = PrivacyCheck.DEFAULT_KEYBOARD,
+                relatedIssue = issue,
                 currentAppName = issue.appName
             )
         } else null
@@ -167,7 +229,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.REPLACE_DEFAULT_SMS,
-                relatedCheck = PrivacyCheck.DEFAULT_SMS,
+                relatedIssue = issue,
                 currentAppName = issue.appName
             )
         } else null
@@ -178,7 +240,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.REPLACE_DEFAULT_EMAIL,
-                relatedCheck = PrivacyCheck.DEFAULT_EMAIL,
+                relatedIssue = issue,
                 currentAppName = issue.appName
             )
         } else null
@@ -189,7 +251,7 @@ object QuickWinsDetector {
         return if (issue != null && !issue.isSecure) {
             QuickWin(
                 type = QuickWinType.REPLACE_DEFAULT_LAUNCHER,
-                relatedCheck = PrivacyCheck.DEFAULT_LAUNCHER,
+                relatedIssue = issue,
                 currentAppName = issue.appName
             )
         } else null
@@ -203,7 +265,7 @@ object QuickWinsDetector {
             if (issue != null && !issue.isSecure && !issue.isSystemApp) {
                 QuickWin(
                     type = QuickWinType.UNINSTALL_APP,
-                    relatedCheck = check,
+                    relatedIssue = issue,
                     currentAppName = context.getString(check.displayName)
                 )
             } else null

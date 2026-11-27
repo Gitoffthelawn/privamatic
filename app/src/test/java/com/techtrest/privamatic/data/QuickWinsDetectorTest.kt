@@ -78,7 +78,7 @@ class QuickWinsDetectorTest {
             issue(PrivacyCheck.DEVELOPER_OPTIONS, isSecure = false),
             issue(PrivacyCheck.USB_DEBUGGING, isSecure = false)
         ))!!
-        val browser = QuickWin(QuickWinType.REPLACE_BROWSER, PrivacyCheck.DEFAULT_BROWSER)
+        val browser = QuickWin(QuickWinType.REPLACE_BROWSER, issue(PrivacyCheck.DEFAULT_BROWSER, isSecure = false))
 
         // 1 + 4 = 5 now outranks the browser's 3; alone, Dev Options (1) would sort last.
         assertEquals(devOptions, listOf(browser, devOptions).sortedByDescending { it.impact }.first())

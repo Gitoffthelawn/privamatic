@@ -83,7 +83,11 @@ enum class PrivacyCheck(
         displayName = R.string.privacy_check_security_patch_name,
         pointDeduction = 10,
         description = R.string.privacy_check_security_patch_description,
-        recommendation = R.string.privacy_check_security_patch_recommendation
+        recommendation = R.string.privacy_check_security_patch_recommendation,
+        // A row button only, never an Action: whether an update exists can't be known offline
+        // (Oliver's call 2)
+        actionType = ActionType.SYSTEM_UPDATE,
+        actionLabel = R.string.privacy_check_security_patch_action
     ),
     OLD_TARGET_SDK(
         displayName = R.string.privacy_check_old_target_sdk_name,

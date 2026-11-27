@@ -390,4 +390,29 @@ class PrivacyViewModelScanTest {
         val ms = (System.nanoTime() - start) / 1_000_000
         assertTrue("$ms ms", ms >= 800)
     }
+
+    // v1.6 run 4: Actions show what the trust-adjusted scan deducted (spec 4.1, rule 3)
+
+    private val threeListeners = score(fail(listeners, 15, "a", "b", "c"))
+
+    private fun List<com.techtrest.privamatic.data.model.QuickWin>.listenerGain() =
+        single { it.relatedCheck == listeners }.impact
+
+    @Test
+    fun `three untrusted listener apps show +15 in Actions, one trusted +10`() = scanTest(first = threeListeners) {
+        assertEquals(15, vm.filteredQuickWins.value.listenerGain())
+        trusted.value = setOf("a")
+        withTimeout(5_000) { vm.filteredQuickWins.first { it.listenerGain() == 10 } }
+        trusted.value = setOf("a", "b", "c")
+        withTimeout(5_000) { vm.filteredQuickWins.first { list -> list.none { it.relatedCheck == listeners } } }
+    }
+
+    @Test
+    fun `a finished scan's Actions carry the trust-adjusted gain`() = scanTest(first = threeListeners) {
+        trusted.value = setOf("b")
+        scans += { threeListeners }
+        vm.performScan(UserScan.Rescan)
+        val event = nextEvent() as ScanEvent.Finished
+        assertEquals(10, event.quickWins.listenerGain())
+    }
 }

@@ -98,4 +98,36 @@ class StockSafeAdviceTest {
         // The result snackbar reports it (v1.6 section 4.2).
         assertTrue(strings.filterValues { "rescan to see" in it.lowercase() }.keys.isEmpty())
     }
+
+    // v1.6 run 4: the new Actions' copy (Oliver's calls 3 and 13)
+
+    private val newActionStrings = listOf(
+        "quick_win_set_screen_lock_instructions",
+        "quick_win_set_up_biometrics_instructions",
+        "quick_win_turn_off_usb_debugging_instructions",
+        "quick_win_turn_on_vpn_description",
+        "quick_win_turn_on_vpn_instructions",
+        "fmt_quick_win_review_background_location_description",
+        "quick_win_review_background_location_instructions"
+    )
+
+    @Test
+    fun `VPN copy says what a VPN hides from whom and names no provider`() {
+        val t = text("quick_win_turn_on_vpn_description").replace("\\'", "'")
+        assertTrue(t, "hides your traffic from the network you're on" in t)
+        assertTrue(t, "doesn't hide it from the vpn provider" in t)
+        val all = t + text("quick_win_turn_on_vpn_instructions")
+        for (provider in listOf("mullvad", "proton", "nord", "express", "ivpn", "surfshark", "windscribe")) {
+            assertFalse(provider, provider in all)
+        }
+    }
+
+    @Test
+    fun `new Action texts never suggest disabling or uninstalling, and have no exclamation marks`() {
+        for (name in newActionStrings) {
+            assertFalse(name, "disabl" in text(name))
+            assertFalse(name, "uninstall" in text(name))
+            assertFalse(name, '!' in text(name))
+        }
+    }
 }

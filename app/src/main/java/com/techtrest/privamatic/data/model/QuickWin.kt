@@ -8,6 +8,11 @@ import androidx.compose.material.icons.filled.AdUnits
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.filled.VpnLock
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Keyboard
@@ -26,8 +31,44 @@ enum class QuickWinType(
     val icon: ImageVector,
     @StringRes val instructions: Int,
     val actionType: ActionType? = null,
-    @StringRes val actionLabel: Int? = null
+    @StringRes val actionLabel: Int? = null,
+    /** How a check in [QuickWin.alsoFixes] is named on the detail page: name, then its points. */
+    @StringRes val alsoFixesText: Int = R.string.fmt_quick_win_also_fixes,
+    /** A cheaper fix for the check in [QuickWin.alsoFixes], formatted with its points; null for none. */
+    @StringRes val alsoFixesAlternative: Int? = null
 ) {
+    // ===== SYSTEM SECURITY =====
+
+    SET_SCREEN_LOCK(
+        title = R.string.quick_win_set_screen_lock_title,
+        description = R.string.quick_win_set_screen_lock_description,
+        timeEstimate = "1 minute",
+        icon = Icons.Default.Lock,
+        actionType = ActionType.SCREEN_LOCK_SETTINGS,
+        actionLabel = R.string.quick_win_set_screen_lock_action,
+        instructions = R.string.quick_win_set_screen_lock_instructions
+    ),
+
+    SET_UP_BIOMETRICS(
+        title = R.string.quick_win_set_up_biometrics_title,
+        description = R.string.quick_win_set_up_biometrics_description,
+        timeEstimate = "1 minute",
+        icon = Icons.Default.Fingerprint,
+        actionType = ActionType.BIOMETRIC_ENROLL,
+        actionLabel = R.string.quick_win_set_up_biometrics_action,
+        instructions = R.string.quick_win_set_up_biometrics_instructions
+    ),
+
+    TURN_OFF_USB_DEBUGGING(
+        title = R.string.quick_win_turn_off_usb_debugging_title,
+        description = R.string.quick_win_turn_off_usb_debugging_description,
+        timeEstimate = "30 seconds",
+        icon = Icons.Default.Usb,
+        actionType = ActionType.DEVELOPER_SETTINGS,
+        actionLabel = R.string.quick_win_turn_off_usb_debugging_action,
+        instructions = R.string.quick_win_turn_off_usb_debugging_instructions
+    ),
+
     // ===== SYSTEM SERVICE REVOCATIONS =====
 
     REVOKE_NOTIFICATION_LISTENERS(
@@ -60,7 +101,28 @@ enum class QuickWinType(
         instructions = R.string.quick_win_revoke_device_admins_instructions
     ),
 
+    REVIEW_BACKGROUND_LOCATION(
+        title = R.string.quick_win_review_background_location_title,
+        description = R.string.fmt_quick_win_review_background_location_description,
+        timeEstimate = "2 minutes",
+        icon = Icons.Default.MyLocation,
+        actionType = ActionType.LOCATION_PERMISSIONS,
+        actionLabel = R.string.quick_win_review_background_location_action,
+        instructions = R.string.quick_win_review_background_location_instructions
+    ),
+
     // ===== SETTINGS TOGGLES =====
+
+    TURN_ON_VPN(
+        title = R.string.quick_win_turn_on_vpn_title,
+        description = R.string.quick_win_turn_on_vpn_description,
+        timeEstimate = "2 minutes",
+        icon = Icons.Default.VpnLock,
+        actionType = ActionType.VPN_SETTINGS,
+        actionLabel = R.string.quick_win_turn_on_vpn_action,
+        instructions = R.string.quick_win_turn_on_vpn_instructions,
+        alsoFixesText = R.string.fmt_quick_win_also_fixes_vpn
+    ),
 
     DISABLE_WIFI_SCANNING(
         title = R.string.quick_win_disable_wifi_scanning_title,
@@ -99,7 +161,8 @@ enum class QuickWinType(
         icon = Icons.Default.Code,
         actionType = ActionType.DEVELOPER_SETTINGS,
         actionLabel = R.string.quick_win_disable_developer_options_action,
-        instructions = R.string.quick_win_disable_developer_options_instructions
+        instructions = R.string.quick_win_disable_developer_options_instructions,
+        alsoFixesAlternative = R.string.fmt_quick_win_usb_debugging_only
     ),
 
     // ===== DEFAULT APP REPLACEMENTS =====
@@ -169,7 +232,8 @@ enum class QuickWinType(
 
 data class QuickWin(
     val type: QuickWinType,
-    val relatedCheck: PrivacyCheck?,
+    /** The scan's issue this fix clears; its deduction is the gain (see [impact]). */
+    val relatedIssue: PrivacyIssue?,
     val currentAppName: String? = null,
     /**
      * Other currently failing checks this one fix also clears (turning off Developer options
@@ -177,6 +241,9 @@ data class QuickWin(
      */
     val alsoFixes: List<PrivacyIssue> = emptyList()
 ) {
+    val relatedCheck: PrivacyCheck?
+        get() = relatedIssue?.check
+
     /**
      * Get dynamic title based on current app name
      * e.g., "Replace SwiftKey" instead of generic "Replace Keyboard"
@@ -195,10 +262,19 @@ data class QuickWin(
         else -> context.getString(type.title)
     }
 
+    /** The "What this does" text; background location names how many apps it is about. */
+    fun displayDescription(context: Context): String = when (type) {
+        QuickWinType.REVIEW_BACKGROUND_LOCATION ->
+            context.getString(type.description, relatedIssue?.flaggedPackages?.size ?: 0)
+        else -> context.getString(type.description)
+    }
+
     /**
-     * Points gained by this fix: the related check's value from the PrivacyCheck enum (the
-     * single source of truth) plus the current deductions of [alsoFixes].
+     * Points gained by this fix: what the scan deducted for [relatedIssue] plus [alsoFixes].
+     * Detection reads the trust-adjusted score, so a check that costs per app counts only
+     * untrusted apps (three notification listeners: +15). PrivacyCheck stays the only source
+     * of the values; nothing here repeats them.
      */
     val impact: Int
-        get() = (relatedCheck?.pointDeduction ?: 0) + alsoFixes.sumOf { it.pointDeduction }
+        get() = (relatedIssue?.pointDeduction ?: 0) + alsoFixes.sumOf { it.pointDeduction }
 }
