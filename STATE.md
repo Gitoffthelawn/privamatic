@@ -7,7 +7,7 @@ Older runs move to `docs/state-archive/YYYY-MM.md`.
 
 Released version is v1.5.2 (versionCode 10), tagged on `2a95fa3`; live on F-Droid (Oliver, 2026-11-07).
 v1.5.3 (versionCode 11) is pushed and tagged `v1.5.3` on `00e9d4d` (Oliver, 2026-11-23); not yet confirmed live on F-Droid.
-The Pixel 8 runs the run 2+3 debug build (versionCode 11, `92b4065a…`).
+The Pixel 8 and the S8 run the run 4 debug build (versionCode 11, `b958e9e7…`, 29 Nov). The Pixel 8 has no screen lock.
 The Claude Code workflow files are merged into `master` with `--no-ff` and pushed. They are:
 - CLAUDE.md and STATE.md;
 - the narrowed `.claude/settings.local.json` (untracked; the allow list, plus the Pixel 9 adb deny rules since 2026-11-05);
@@ -25,7 +25,9 @@ Inside the sandbox `.claude/hooks`, `.claude/agents`, `.claude/skills`, the sett
 
 ## Next
 
-- [ ] [L] v1.6 "the loop" (spec `docs/decisions/v1.6-fix-to-result.md`, sections 6–7): runs 1, 2+3 as one branch, 4, 5, 6, 9, release; about 12.25 evenings. Run 1 is merged. Run 2+3 `feat/rescan-in-place` is built and through its Pixel 8 gate (24 Nov); review round 1 (2 High, 2 Medium, 4 Low) is fixed (one Low rejected) and re-checked on the Pixel 8 (25 Nov). External review round 2 (no High, 1 Medium, 2 Low) is resolved and the branch is merged into local `master` (26 Nov, not pushed); run 4 `feat/fix-list` is built, through its S8 gate and review round 1 (fixed, 27 Nov); next its Pixel 8 checks, then merge (run 4 in Runs).
+- [ ] [L] v1.6 "the loop" (spec `docs/decisions/v1.6-fix-to-result.md`, sections 6–7): runs 1, 2+3 as one branch, 4, 5, 6, 9, release; about 12.25 evenings. Run 1 is merged. Run 2+3 `feat/rescan-in-place` is built and through its Pixel 8 gate (24 Nov); review round 1 (2 High, 2 Medium, 4 Low) is fixed (one Low rejected) and re-checked on the Pixel 8 (25 Nov). External review round 2 (no High, 1 Medium, 2 Low) is resolved and the branch is merged into local `master` (26 Nov, not pushed); run 4 `feat/fix-list` is through its S8 gate, review round 1 (fixed, 27 Nov) and its Pixel 8 checks, and merged into local `master` (29 Nov, not pushed). Next: run 5 (Private DNS partial).
+- [ ] [S] Run 4: Fingerprint tile opens biometric enrolment, not verified on a phone. The tile shows only once a screen lock is set (call 1); the Pixel 8 has none and the S8 has no Biometrics check (Android 9). Check it once a phone with a screen lock and no fingerprint is free (Oliver, 29 Nov: merge without it).
+- [ ] [S] Copy: with one app, the Location access detail reads "…all the time: 1. Set each one to…", which looks like step 1 of a list (spec 4.1 wording, seen on the Pixel 8 29 Nov). For a copy batch, e.g. "Apps that can see your location all the time: %d" on its own line.
 - [x] [S] (25 Nov, c07–c13) Run 2+3: on long Quick Win pages the result snackbar covers Check again (below the fold) for up to 10 s; fix in the review round, e.g. keep Check again in view after a result or lift the snackbar above it (Oliver, 24 Nov)
 - [x] [S] (24 Nov, b18) Run 2+3 copy: when the uninstall Quick Win's trailing rescan sentence goes, make its steps consistent: step 2 "Tap 'Uninstall'" quoted like step 1, no full stops on the steps (Oliver, 23 Nov).
 - [ ] [S] Tab tap while the pager still moves to another tab: it can stay stuck between two pages (seen 25 Nov with slow animations; same lines on `master`).
@@ -121,28 +123,28 @@ It is the real guard. The allow and deny lists are a convenience.
 - [x] device-verify kept the new rules: every phone command started with `adb -s <legacy serial>` (or was `adb devices -l`), one per call, nothing around it, no waiting or server-wide command, no hook denial. Beyond the prompt it woke the dark screen (`dumpsys power`, `input keyevent 224`) and opened three extra tiles, read-only.
 - [x] Found (S8): Private DNS "Automatic" still counts as secure (run 5). The Chrome and Gmail tiles name preinstalled apps but are "Replace …" default-app Actions, which the hard rule allows. `am start -W` timed out while the screen was off.
 - [x] Review round 1 (`docs/reviews/feat-fix-list-findings-1.md`, no High, 1 Medium, 2 Low), all three proven by a failing test first, then fixed: the "closest Settings page" toast only when the chain ends at top-level Settings; background location's app count = the untrusted apps its gain counts; Actions follow the trust set of the score on screen, so a trust change during a scan reaches tiles and score together. Gate: 351 tests, 0 failures, `assembleDebug` pass (APK 2026-11-27 19:33, `e942a221…`). No round 2 (Oliver). No phone this round.
-- [ ] Pixel 8 checks still to do (Pixel 8 busy this run): Fingerprint tile opens biometric enrolment; VPN tile includes Private DNS when it is off; USB debugging tile / Android 17 unknown rows; Check for updates opens System update or About phone; Location access page; Chrome row: new text, no button; listener apps trusted one by one change the tile gain.
+- [x] Pixel 8 checks: done in the 29 Nov run (below), except the Fingerprint tile (in Next).
 
-### 2026-11-27 — device-verify rules tightened (`chore/device-verify-rules`, no phone)
+### 2026-11-29 — v1.6 run 4: Pixel 8 checks and merge (`feat/fix-list`)
 
-- [x] Inbox empty; Oliver: no ROADMAP block this time. Pixel 8 busy: no device commands this run.
-- [x] Rules written once in the agent file ("Device commands": shape, waiting, phone not ready, screenshot path) and in CLAUDE.md's device section: adb is the first word, no `cd`/env/`$(…)`/pipes/redirects/heredocs/chains; never `wait-for-device`, poll `get-state` and `sys.boot_completed` after a reboot, stop a call after about a minute; `no permissions`/`unauthorized`/`offline` → stop and ask Oliver; no server-wide adb commands; only phones Oliver confirmed free; screenshot path for screenshots only, app data → stop and report.
-- [x] `.claude/agents/` is read-only in the sandbox (`touch`: Read-only file system), so the agent file is proposed as `scripts/device-verify.md.proposed`; CLAUDE.md edited directly.
-- [x] Gate: grep for `cd `, `$(`, `| `, `wait-for-device`, `kill-server` in both files: hits only in the "never" rules and the report table header; every adb example starts with `adb -s` or is `adb devices [-l]`. `compileDebugKotlin` pass (UP-TO-DATE, docs only). No external review (docs-only).
-- [x] Found: the guard hook reads adb words inside a heredoc's text as commands, so STATE edits that mention adb go through Edit, not a shell heredoc.
-- [x] (27 Nov, run 4 S8 gate) Verified on a device: the agent followed the new rules.
-- [x] Oliver installed the proposed device-verify rules (copied scripts/device-verify.md.proposed over .claude/agents/device-verify.md, 27 Nov) and restarted the session so they load (2026-11-27). Committed and the proposed copy deleted on `chore/install-device-verify-rules`.
+- [x] Inbox empty; Oliver: no ROADMAP block. Pixel 8 free; later in the run Oliver freed the S8 for the Check for updates button. Pending decision closed (Oliver, 27 Nov): Private DNS keeps its own tile at its own points next to the VPN's combined gain, no change. "Push master" is done (`6e8e94e` on origin).
+- [x] First Pixel 8 pass void: the agent's delete of the old APK was refused and Gradle reported up to date, so it installed the 27 Nov APK (`e942a221…`), built 22 s before the last round-1 source edit. Rebuilt with `--rerun-tasks` without deleting anything: `b958e9e7…` (differs), installed on both phones, all checks repeated on it.
+- [x] Pixel 8 (device-verify, `b958e9e7…`, screens `docs/screens/fix-list/p8-*`), all pass:
+  - Baseline: score 53; Screen lock +11, VPN +7, Dev Options +5, Chrome +3, Gmail +2, Pixel Launcher +2, Google Keep +1 (`p8-02`).
+  - Fingerprint: no tile, correctly (Screen lock fails, call 1); Screen Lock −11 and Biometric −2 rows have no button (row buttons are run 6) (`p8-10`). Enrolment page not reached: open item in Next.
+  - Dev Options +5 with "Includes USB Debugging (+4)…" and "Need developer options? Turn off just USB debugging instead: +4."; no separate USB tile; button opened Developer options, nothing touched; rows Enabled −4 / −1, none unknown (adb on, so no Android 17 redaction) (`p8-20`–`p8-23`).
+  - Security patch passes (5 Oct 2026), so no Check for updates button; `SYSTEM_UPDATE_SETTINGS` resolves to GMS `SystemUpdateActivity` priority 1 and opens "Your system is up to date" (`p8-30`, `p8-31`).
+  - Location access: Fitbit given fine + background location for the check: tile +4, "…all the time: 1", row −4 "Health", button opened Location with "App location permissions" highlighted; revoked, flags as before, tile gone (`p8-40`–`p8-43`).
+  - Chrome row: the new text exactly, −1, no button (`p8-50`).
+  - Private DNS off: VPN +13 with "Includes Private DNS (+6), which a VPN covers", Private DNS tile +6 beside it; restored to unset (`null`), VPN +7 again (`p8-60`–`p8-62`).
+  - Listeners (Fitbit, Pixel Watch, AsteroidOS Sync given notification access): +15; trusting AsteroidOS → +10, Fitbit → +5 at once, no rescan; the Pixel Watch app can't be trusted (Google, by design); with its access revoked, only trusted listeners left: tile gone, row passes (`p8-70`–`p8-77`).
+  - Crash buffer empty, app alive.
+- [x] S8 (device-verify, `b958e9e7…`): Security Patch "Critical — 67 months old" −10 with "Check for updates"; GMS handler priority 0, so the chain skipped it and opened About phone (`DEVICE_INFO_SETTINGS`, resumed `Settings$DeviceInfoSettingsActivity`), no "closest Settings page" toast; back: "Not fixed yet · Score 17" with Check again (`s8-30`, `s8-32`). Crash buffer empty. The About phone screenshot showed the S8's serial and IMEI and was deleted, not committed.
+- [x] Restored: Pixel 8 Private DNS unset (`null`), notification listeners byte-identical to before, Fitbit location permissions as before, no trusted apps; S8 untouched apart from the new debug build. Both phones on their home screen.
+- [x] Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun` (351 tests, 0 failures), `assembleDebug` pass (APK `b958e9e7…`, 2026-11-29 18:04).
+- [x] Own diff review against `master`: no blocking problems. No scanner, calculator or adjuster change; chains catch both exceptions; the system-update step needs a system handler with priority > 0 (S8 shows the fallback works).
+- [x] Found: the Location access detail with one app reads "…all the time: 1. Set each one…" (copy item in Next). The Notification listener row passes once all listeners are trusted but its text doesn't say they are trusted (existing wording).
+- [x] Merged into local `master` with `--no-ff` right after this commit; not pushed.
 
-### 2026-11-26 — v1.6 run 2+3: review round 2 resolved, merged (`feat/rescan-in-place`)
-
-- [x] Inbox empty; Oliver pasted one ROADMAP block in the chat: applied (stuck-pager item now also covers round 2 M1 and L2).
-- [x] Round 2 (`docs/reviews/feat-rescan-in-place-findings-2.md`): no High, 1 Medium, 2 Low; resolutions added to the file.
-  - M1, L2: parked into the stuck-pager item (L8 pager code had two fix rounds already; Oliver, 26 Nov).
-  - L3: proven first, two new `ScanFeedbackTest` cases (Advertising ID fail → unknown, fail → partial, on a confirm) failed on the old code (`was: AdIdConfirmed(…)`), pass after the fix (`16f5858`).
-  - Test renamed to what it guards: no second trusted-list read after a finished scan.
-- [x] Gate (unit-level change, no phone): `compileDebugKotlin`, `testDebugUnitTest --rerun` 314 tests, 0 failures, `assembleDebug` pass (APK 2026-11-26 20:06, `6aa0b44f…`; not installed).
-- [x] Own diff review against `master`: no blocking problems. No round 3 (one condition and a rename; Oliver).
-- [x] Merged into local `master` with `--no-ff`; not pushed.
-
-The 2026-11-25 v1.6 run 2+3 external review round 1, the 2026-11-24 v1.6 run 2+3 build and first Pixel 8 gate, the 2026-11-23 v1.6 run 1 (stock-safe advice), v1.6 spec decisions run, v1.6 spec design run and v1.5.3 release run, the 2026-11-22 overnight readout run, the 2026-11-22 BootReceiver re-arm run, the 2026-11-22 guard serial assignments run, the 2026-11-21 snapshot fix build, review and evening Pixel 8 runs, the 2026-11-21 snapshot alarm time design run, the 2026-11-21 48 h change cap run, the 2026-11-20 HQ section v1.3 run, the 2026-11-18 runs (wrap-up, review branch stays checked out, widget hardening review), the 2026-11-17 runs (device-verify under the sandbox, HQ section v1.2), the 2026-11-10 sandbox run (with its 11-11 follow-up and tiny pass), the 2026-11-07 run (legacy test device) and the 2026-11-05 runs (private device details, second layer and branch cleanup, inbox `STATE:` lines): `docs/state-archive/2026-11.md`.
+The 2026-11-27 device-verify rules run, the 2026-11-26 v1.6 run 2+3 review round 2 and merge, the 2026-11-25 v1.6 run 2+3 external review round 1, the 2026-11-24 v1.6 run 2+3 build and first Pixel 8 gate, the 2026-11-23 v1.6 run 1 (stock-safe advice), v1.6 spec decisions run, v1.6 spec design run and v1.5.3 release run, the 2026-11-22 overnight readout run, the 2026-11-22 BootReceiver re-arm run, the 2026-11-22 guard serial assignments run, the 2026-11-21 snapshot fix build, review and evening Pixel 8 runs, the 2026-11-21 snapshot alarm time design run, the 2026-11-21 48 h change cap run, the 2026-11-20 HQ section v1.3 run, the 2026-11-18 runs (wrap-up, review branch stays checked out, widget hardening review), the 2026-11-17 runs (device-verify under the sandbox, HQ section v1.2), the 2026-11-10 sandbox run (with its 11-11 follow-up and tiny pass), the 2026-11-07 run (legacy test device) and the 2026-11-05 runs (private device details, second layer and branch cleanup, inbox `STATE:` lines): `docs/state-archive/2026-11.md`.
 Earlier runs of this feature (2026-10-24 review round 1 and merge, build rounds 2–3, 2026-10-23, 2026-10-22 rounds A–D, 2026-10-21 design run) and the 2026-10-25 release, keyboard and tracker-contract runs: `docs/state-archive/2026-10.md`.
