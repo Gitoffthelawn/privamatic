@@ -1,17 +1,37 @@
 package com.techtrest.privamatic.ui.utils
 
+import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
+import com.techtrest.privamatic.R
 import com.techtrest.privamatic.data.UserScan
 import com.techtrest.privamatic.data.model.ActionType
 
 /**
+ * One step of a settings chain: an intent action, optionally for one package or with a
+ * Settings search highlight. Plain data, so the chains are unit-tested without Android.
+ * Never carries `EXTRA_PASSWORD_COMPLEXITY`: Settings crashes callers that pass it without
+ * REQUEST_PASSWORD_COMPLEXITY (spec section 5).
+ */
+internal data class SettingsTarget(
+    val action: String,
+    val packageName: String? = null,
+    /** Settings' search-result highlight; an internal, ignored where unsupported. */
+    val highlightKey: String? = null,
+    /** Launch only if a system app handles it with a priority above 0 (system update). */
+    val needsSystemHandler: Boolean = false
+)
+
+/**
  * Helper for creating and launching Android settings intents.
- * Includes fallback handling for intents that may not resolve on all devices.
+ * Each action is a chain, most specific page first; the first page that opens wins.
  */
 object IntentHelper {
 
@@ -39,129 +59,123 @@ object IntentHelper {
         packageName: String? = null,
         onReturn: UserScan.FixReturn? = null
     ) {
-        val intent = createIntent(actionType, packageName)
-        if (intent == null) {
-            showToast(context, "Unable to open settings")
-            return
-        }
-
-        try {
-            context.startActivity(intent)
-            if (onReturn != null) pendingReturn = onReturn
-        } catch (e: ActivityNotFoundException) {
-            val fallback = createFallbackIntent(actionType)
-            if (fallback != null) {
-                try {
-                    context.startActivity(fallback)
-                    if (onReturn != null) pendingReturn = onReturn
-                    showToast(context, "Opening general settings (specific page not available)")
-                } catch (e2: ActivityNotFoundException) {
-                    showToast(context, "Unable to open settings on this device")
-                }
-            } else {
-                showToast(context, "Unable to open settings on this device")
+        val chain = chainFor(actionType, packageName, Build.VERSION.SDK_INT)
+            .filter { !it.needsSystemHandler || hasSystemHandler(context, it.action) }
+        val opened = launchFirst(chain) { context.startActivity(it.toIntent()) }
+        when {
+            opened == null -> showToast(context, R.string.copy_intent_unavailable)
+            else -> {
+                if (onReturn != null) pendingReturn = onReturn
+                if (showsNearestPageToast(chain, opened)) showToast(context, R.string.copy_intent_nearest_page)
             }
         }
     }
 
-    private fun createIntent(actionType: ActionType, packageName: String?): Intent? {
+    /**
+     * Whether opening step [opened] of [chain] gets the "closest Settings page" toast: only when
+     * a more specific page failed and the chain ended on the top-level Settings page. A fallback
+     * spec section 5 names (Security, Network, Default apps …) is a normal landing, no toast.
+     */
+    internal fun showsNearestPageToast(chain: List<SettingsTarget>, opened: Int): Boolean =
+        opened > 0 && chain[opened].action == Settings.ACTION_SETTINGS
+
+    /**
+     * Tries [chain] in order and returns the index of the step that started, or null if none
+     * did. A step that has no activity, or that the system refuses, moves on to the next.
+     */
+    internal fun <T> launchFirst(chain: List<T>, start: (T) -> Unit): Int? {
+        chain.forEachIndexed { index, step ->
+            try {
+                start(step)
+                return index
+            } catch (_: ActivityNotFoundException) {
+                // next step
+            } catch (_: SecurityException) {
+                // next step: the page exists but needs a permission this app doesn't hold
+            }
+        }
+        return null
+    }
+
+    /** The pages to try for [actionType] on [sdkInt], most specific first; empty if none. */
+    internal fun chainFor(actionType: ActionType, packageName: String?, sdkInt: Int): List<SettingsTarget> {
+        val settings = SettingsTarget(Settings.ACTION_SETTINGS)
+        val security = SettingsTarget(Settings.ACTION_SECURITY_SETTINGS)
         return when (actionType) {
             ActionType.OPEN_APP_SETTINGS -> {
-                if (packageName == null) return null
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:$packageName")
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
+                if (packageName == null) return emptyList()
+                listOf(SettingsTarget(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageName = packageName), settings)
             }
-
-            ActionType.NOTIFICATION_LISTENER -> {
-                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.ACCESSIBILITY_SETTINGS -> {
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.DEVICE_ADMIN_SETTINGS -> {
-                Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.DEFAULT_APPS_SETTINGS -> {
-                Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.PRIVACY_SETTINGS -> {
-                Intent(Settings.ACTION_PRIVACY_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.NETWORK_SETTINGS -> {
-                Intent(Settings.ACTION_WIRELESS_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.LOCATION_SETTINGS -> {
-                Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.SECURITY_SETTINGS -> {
-                Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.APP_MANAGEMENT_SETTINGS -> {
-                Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.DEVELOPER_SETTINGS -> {
-                Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            }
+            ActionType.NOTIFICATION_LISTENER ->
+                listOf(SettingsTarget(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), settings)
+            ActionType.ACCESSIBILITY_SETTINGS ->
+                listOf(SettingsTarget(Settings.ACTION_ACCESSIBILITY_SETTINGS), settings)
+            ActionType.DEVICE_ADMIN_SETTINGS -> listOf(security, settings)
+            ActionType.DEFAULT_APPS_SETTINGS -> listOf(
+                SettingsTarget(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+                SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
+            )
+            ActionType.PRIVACY_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS), settings)
+            ActionType.NETWORK_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS), settings)
+            ActionType.LOCATION_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_LOCATION_SOURCE_SETTINGS), settings)
+            ActionType.SECURITY_SETTINGS -> listOf(security, settings)
+            ActionType.APP_MANAGEMENT_SETTINGS -> listOf(
+                SettingsTarget(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
+                SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
+            )
+            ActionType.DEVELOPER_SETTINGS ->
+                listOf(SettingsTarget(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS), settings)
+            ActionType.SCREEN_LOCK_SETTINGS ->
+                listOf(SettingsTarget(DevicePolicyManager.ACTION_SET_NEW_PASSWORD), security, settings)
+            ActionType.BIOMETRIC_ENROLL -> listOfNotNull(
+                SettingsTarget(Settings.ACTION_BIOMETRIC_ENROLL).takeIf { sdkInt >= Build.VERSION_CODES.R },
+                @Suppress("DEPRECATION")
+                SettingsTarget(Settings.ACTION_FINGERPRINT_ENROLL)
+                    .takeIf { sdkInt in Build.VERSION_CODES.P until Build.VERSION_CODES.R },
+                security,
+                settings
+            )
+            ActionType.VPN_SETTINGS -> listOf(
+                SettingsTarget(Settings.ACTION_VPN_SETTINGS),
+                SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS),
+                settings
+            )
+            ActionType.LOCATION_PERMISSIONS -> listOf(
+                SettingsTarget(Settings.ACTION_LOCATION_SOURCE_SETTINGS, highlightKey = "app_level_permissions"),
+                settings
+            )
+            ActionType.SYSTEM_UPDATE -> listOf(
+                SettingsTarget(SYSTEM_UPDATE_SETTINGS, needsSystemHandler = true),
+                SettingsTarget(Settings.ACTION_DEVICE_INFO_SETTINGS),
+                settings
+            )
         }
     }
 
-    private fun createFallbackIntent(actionType: ActionType): Intent? {
-        return when (actionType) {
-            ActionType.OPEN_APP_SETTINGS,
-            ActionType.NOTIFICATION_LISTENER,
-            ActionType.ACCESSIBILITY_SETTINGS,
-            ActionType.DEVICE_ADMIN_SETTINGS,
-            ActionType.PRIVACY_SETTINGS,
-            ActionType.NETWORK_SETTINGS,
-            ActionType.LOCATION_SETTINGS,
-            ActionType.SECURITY_SETTINGS,
-            ActionType.DEVELOPER_SETTINGS -> {
-                Intent(Settings.ACTION_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
-
-            ActionType.DEFAULT_APPS_SETTINGS,
-            ActionType.APP_MANAGEMENT_SETTINGS -> {
-                Intent(Settings.ACTION_APPLICATION_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            }
+    private fun SettingsTarget.toIntent(): Intent = Intent(action).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        packageName?.let { data = Uri.parse("package:$it") }
+        highlightKey?.let { key ->
+            putExtra(EXTRA_FRAGMENT_ARG_KEY, key)
+            putExtra(EXTRA_SHOW_FRAGMENT_ARGS, Bundle().apply { putString(EXTRA_FRAGMENT_ARG_KEY, key) })
         }
     }
 
-    private fun showToast(context: Context, message: String) {
+    /** Only a system app with priority > 0 really offers updates; others are placeholders. */
+    private fun hasSystemHandler(context: Context, action: String): Boolean = try {
+        context.packageManager
+            .queryIntentActivities(Intent(action), PackageManager.MATCH_SYSTEM_ONLY)
+            .any { it.priority > 0 }
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    private fun showToast(context: Context, message: Int) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
+
+    // Hidden in android.provider.Settings; no permission needed
+    private const val SYSTEM_UPDATE_SETTINGS = "android.settings.SYSTEM_UPDATE_SETTINGS"
+    private const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
+    private const val EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args"
 }

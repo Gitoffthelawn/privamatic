@@ -168,7 +168,7 @@ fun QuickWinDetailScreen(
                 quickWin.alsoFixes.forEach { issue ->
                     Text(
                         text = stringResource(
-                            R.string.fmt_quick_win_also_fixes,
+                            quickWin.type.alsoFixesText,
                             stringResource(issue.check.displayName),
                             issue.pointDeduction
                         ),
@@ -176,6 +176,14 @@ fun QuickWinDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
+                    quickWin.type.alsoFixesAlternative?.let { alternative ->
+                        Text(
+                            text = stringResource(alternative, issue.pointDeduction),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
 
@@ -193,7 +201,7 @@ fun QuickWinDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = stringResource(quickWin.type.description),
+                        text = quickWin.displayDescription(context),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )

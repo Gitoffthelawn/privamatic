@@ -21,7 +21,6 @@ import com.techtrest.privamatic.data.model.PrivacySnapshot
 import com.techtrest.privamatic.data.model.QuickWin
 import com.techtrest.privamatic.data.model.ScoreHistory
 import com.techtrest.privamatic.data.model.SdkScanResult
-import com.techtrest.privamatic.data.model.isFullyTrusted
 import com.techtrest.privamatic.data.scanner.PrivacyScanner
 import com.techtrest.privamatic.data.scanner.SdkScanner
 import com.techtrest.privamatic.data.util.PackageManagerUtil
@@ -53,7 +52,7 @@ sealed class PrivacyScanState {
 
 /** One-shot result of a scan while an earlier result was on screen. */
 sealed class ScanEvent {
-    /** [quickWins]: the list the finished scan produced, trust filter applied. */
+    /** [quickWins]: the Actions of the finished scan, from its trust-adjusted score. */
     data class Finished(
         val outcome: ScanOutcome,
         val trigger: UserScan,
@@ -135,22 +134,23 @@ class PrivacyViewModel internal constructor(
     // Raw scan result, stored so trust changes can recalculate without re-scanning
     private val _rawPrivacyScore = MutableStateFlow<PrivacyScore?>(null)
 
-    // Raw quick wins (before trust filtering), updated on each scan
-    private val _rawQuickWins = MutableStateFlow<List<QuickWin>>(emptyList())
-
     val trustedPackages: StateFlow<Set<String>> = trustedAppsRepository.trustedPackages
         .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     val isAppsBannerDismissed: StateFlow<Boolean> = trustedAppsRepository.isAppsBannerDismissed
         .stateIn(scope, SharingStarted.Eagerly, false)
 
-    // Quick wins with trusted apps filtered out; reactive to both scan results and whitelist changes
+    // The trusted set the score on screen uses; Actions follow it, so during a scan a trust change
+    // reaches tiles and score together when the scan ends
+    private val shownTrusted = MutableStateFlow<Set<String>?>(null)
+
+    // Actions from the trust-adjusted score, so each gain counts only untrusted apps and a fully
+    // trusted check has none
     val filteredQuickWins: StateFlow<List<QuickWin>> = combine(
-        _rawQuickWins,
         _rawPrivacyScore,
-        trustedPackages
-    ) { rawWins, rawScore, trusted ->
-        if (rawScore == null) rawWins else filterTrusted(rawWins, rawScore, trusted)
+        shownTrusted
+    ) { rawScore, trusted ->
+        if (rawScore == null || trusted == null) emptyList() else detectQuickWins(rawScore, trusted)
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val _flaggedApps = MutableStateFlow<List<FlaggedApp>>(emptyList())
@@ -175,9 +175,8 @@ class PrivacyViewModel internal constructor(
     private var currentScanJob: Job? = null
     private var isInitialLoad = true
 
-    // The stored trusted set (null until first read), and the one the shown score uses
+    // The stored trusted set (null until first read); the shown score's set is shownTrusted
     private var latestTrusted: Set<String>? = null
-    private var shownTrusted: Set<String>? = null
 
     init {
         // Recompute score reactively whenever the whitelist changes
@@ -264,8 +263,8 @@ class PrivacyViewModel internal constructor(
     private fun applyTrustChange() {
         val rawScore = _rawPrivacyScore.value ?: return
         val trusted = latestTrusted ?: return
-        if (trusted == shownTrusted || _isRefreshing.value) return
-        shownTrusted = trusted
+        if (trusted == shownTrusted.value || _isRefreshing.value) return
+        shownTrusted.value = trusted
         _scanState.value = PrivacyScanState.Success(TrustedAppsAdjuster.computeAdjustedScore(rawScore, trusted))
         requestWidgetUpdate()
     }
@@ -318,7 +317,6 @@ class PrivacyViewModel internal constructor(
      * assignment, so a cancelled scan never leaves half of its result on screen.
      */
     private suspend fun onScanSuccess(result: PrivacyScore) {
-        val quickWins = QuickWinsDetector.detectQuickWins(result, getApplication())
         val flaggedApps = computeFlaggedApps(result)
         val recordedTrust = trustedAppsRepository.trustedPackages.first()
         val recordedScore = TrustedAppsAdjuster.computeAdjustedScore(result, recordedTrust)
@@ -334,11 +332,10 @@ class PrivacyViewModel internal constructor(
         val pending = pendingUserScan
         pendingUserScan = null
         publishHistory(history)
+        shownTrusted.value = trusted
         _rawPrivacyScore.value = result
-        _rawQuickWins.value = quickWins
         _flaggedApps.value = flaggedApps
         _scoreHistory.value = scoreHistory
-        shownTrusted = trusted
         _scanState.value = PrivacyScanState.Success(adjustedScore)
         _isRefreshing.value = false
         isInitialLoad = false
@@ -352,20 +349,16 @@ class PrivacyViewModel internal constructor(
                         trigger = it.trigger
                     ),
                     trigger = it.trigger,
-                    quickWins = filterTrusted(quickWins, result, trusted)
+                    quickWins = QuickWinsDetector.detectQuickWins(adjustedScore, getApplication(), trusted)
                 )
             )
         }
     }
 
-    private fun filterTrusted(
-        wins: List<QuickWin>,
-        rawScore: PrivacyScore,
-        trusted: Set<String>
-    ): List<QuickWin> = wins.filter { quickWin ->
-        val issue = rawScore.issues.find { it.check == quickWin.relatedCheck }
-        issue == null || !issue.isFullyTrusted(trusted)
-    }
+    private fun detectQuickWins(rawScore: PrivacyScore, trusted: Set<String>): List<QuickWin> =
+        QuickWinsDetector.detectQuickWins(
+            TrustedAppsAdjuster.computeAdjustedScore(rawScore, trusted), getApplication(), trusted
+        )
 
     private fun computeFlaggedApps(rawScore: PrivacyScore): List<FlaggedApp> {
         val pm = getApplication<Application>().packageManager

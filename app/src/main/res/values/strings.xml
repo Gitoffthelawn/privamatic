@@ -104,6 +104,7 @@
     <string name="privacy_check_security_patch_name">Security Patch</string>
     <string name="privacy_check_security_patch_description">Your device\'s security patch date shows when it last received fixes for known vulnerabilities. Older patches leave your device exposed to security risks that have since been fixed.</string>
     <string name="privacy_check_security_patch_recommendation">Check for system updates in Settings > System > System update. If no updates are available, your device may be end-of-life and no longer supported by the manufacturer.</string>
+    <string name="privacy_check_security_patch_action">Check for updates</string>
     <string name="privacy_check_old_target_sdk_name">Outdated App Compatibility</string>
     <string name="privacy_check_old_target_sdk_description">Apps targeting Android 5.1 or older bypass modern permission controls and can access sensitive data without asking you first</string>
     <string name="privacy_check_old_target_sdk_recommendation">Review and uninstall apps targeting old Android versions. These apps were built before runtime permissions existed and may silently access contacts, storage, and other sensitive data. Look for updated versions or modern alternatives.</string>
@@ -586,6 +587,52 @@
     <string name="quick_win_uninstall_app_instructions">You can improve your privacy by uninstalling this app.\n\nSteps:\n1. Tap \'Open App Settings\' below\n2. Tap \'Uninstall\'\n3. Confirm</string>
 
     <!-- ============================================================ -->
+    <!-- QUICK WIN TYPES — SET SCREEN LOCK -->
+    <!-- ============================================================ -->
+    <string name="quick_win_set_screen_lock_title">Set a screen lock</string>
+    <string name="quick_win_set_screen_lock_description">Anyone who picks up your phone can open it and see everything on it. A PIN, pattern or password stops that.</string>
+    <string name="quick_win_set_screen_lock_action">Open screen lock settings</string>
+    <string name="quick_win_set_screen_lock_short">Screen lock</string>
+    <string name="quick_win_set_screen_lock_instructions">Steps:\n1. Tap \'Open screen lock settings\'\n2. Choose PIN, pattern or password and set it\n3. Come back here: Privamatic checks again</string>
+
+    <!-- ============================================================ -->
+    <!-- QUICK WIN TYPES — SET UP BIOMETRICS (only once a screen lock is set) -->
+    <!-- ============================================================ -->
+    <string name="quick_win_set_up_biometrics_title">Set up fingerprint or face unlock</string>
+    <string name="quick_win_set_up_biometrics_description">Unlocking with your finger or face is quick, so a long PIN stays easy to live with.</string>
+    <string name="quick_win_set_up_biometrics_action">Open biometrics settings</string>
+    <string name="quick_win_set_up_biometrics_short">Fingerprint</string>
+    <string name="quick_win_set_up_biometrics_instructions">Steps:\n1. Tap \'Open biometrics settings\'\n2. Add a fingerprint or your face\n3. Come back here: Privamatic checks again\n\nIf you regularly cross borders or face legal proceedings, a PIN-only setup offers stronger protection, as it can\'t be physically compelled.</string>
+
+    <!-- ============================================================ -->
+    <!-- QUICK WIN TYPES — TURN OFF USB DEBUGGING (when Developer options has no tile) -->
+    <!-- ============================================================ -->
+    <string name="quick_win_turn_off_usb_debugging_title">Turn off USB debugging</string>
+    <string name="quick_win_turn_off_usb_debugging_description">With USB debugging on, a computer you plug your phone into can read and change what\'s on it.</string>
+    <string name="quick_win_turn_off_usb_debugging_action">Open developer options</string>
+    <string name="quick_win_turn_off_usb_debugging_short">USB debugging</string>
+    <string name="quick_win_turn_off_usb_debugging_instructions">Steps:\n1. Tap \'Open developer options\'\n2. Turn off \'USB debugging\'\n3. Come back here: Privamatic checks again\n\nDeveloper options stay on, so your other settings there keep working.</string>
+
+    <!-- ============================================================ -->
+    <!-- QUICK WIN TYPES — TURN ON VPN (Oliver's call 3: no provider named) -->
+    <!-- ============================================================ -->
+    <string name="quick_win_turn_on_vpn_title">Turn on a VPN</string>
+    <string name="quick_win_turn_on_vpn_description">A VPN hides your traffic from the network you\'re on, such as public Wi-Fi or your mobile provider. It doesn\'t hide it from the VPN provider: that company now sees what the network would have seen.</string>
+    <string name="quick_win_turn_on_vpn_action">Open VPN settings</string>
+    <string name="quick_win_turn_on_vpn_short">VPN</string>
+    <string name="quick_win_turn_on_vpn_instructions">You need a VPN app or service you trust; Privamatic doesn\'t pick one for you.\n\nSteps:\n1. Install a VPN app you trust and sign in\n2. Tap \'Open VPN settings\'\n3. Turn on your VPN, and turn on \'Always-on VPN\' so it can\'t silently drop\n4. Come back here: Privamatic checks again</string>
+    <string name="fmt_quick_win_also_fixes_vpn">Includes %1$s (+%2$d), which a VPN covers</string>
+
+    <!-- ============================================================ -->
+    <!-- QUICK WIN TYPES — REVIEW BACKGROUND LOCATION -->
+    <!-- ============================================================ -->
+    <string name="quick_win_review_background_location_title">Review background location</string>
+    <string name="fmt_quick_win_review_background_location_description">Apps that can see your location all the time: %d. Set each one to \'Allow only while using the app\', unless it truly needs more.</string>
+    <string name="quick_win_review_background_location_action">Open location permissions</string>
+    <string name="quick_win_review_background_location_short">Location access</string>
+    <string name="quick_win_review_background_location_instructions">Steps:\n1. Tap \'Open location permissions\'\n2. Tap \'App location permissions\'\n3. Under \'Allowed all the time\', tap each app you installed and haven\'t trusted in Privamatic, and choose \'Allow only while using the app\'\n4. Come back here: Privamatic checks again\n\nFor apps that came with your phone, Android may say basic features stop working. That\'s usually only true for maps and emergency features.</string>
+
+    <!-- ============================================================ -->
     <!-- PRIVACY TIPS — ISSUE-AWARE (12) -->
     <!-- ============================================================ -->
     <string name="tip_usb_debugging_title">Why USB Debugging Matters</string>
@@ -1031,6 +1078,9 @@
         <item quantity="other">+%d pts to your score</item>
     </plurals>
     <string name="fmt_quick_win_also_fixes">Includes %1$s (+%2$d), which turns off with it</string>
+    <string name="fmt_quick_win_usb_debugging_only">Need developer options? Turn off just USB debugging instead: +%d.</string>
+    <string name="copy_intent_nearest_page">Opened the closest Settings page this phone has</string>
+    <string name="copy_intent_unavailable">Can\'t open Settings on this phone</string>
 
     <!-- ============================================================ -->
     <!-- HISTORY SCREEN -->

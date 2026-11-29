@@ -355,6 +355,11 @@ private fun QuickWinCompactTile(
     modifier: Modifier = Modifier
 ) {
     val shortName = when (quickWin.type) {
+        QuickWinType.SET_SCREEN_LOCK -> stringResource(R.string.quick_win_set_screen_lock_short)
+        QuickWinType.SET_UP_BIOMETRICS -> stringResource(R.string.quick_win_set_up_biometrics_short)
+        QuickWinType.TURN_OFF_USB_DEBUGGING -> stringResource(R.string.quick_win_turn_off_usb_debugging_short)
+        QuickWinType.REVIEW_BACKGROUND_LOCATION -> stringResource(R.string.quick_win_review_background_location_short)
+        QuickWinType.TURN_ON_VPN -> stringResource(R.string.quick_win_turn_on_vpn_short)
         QuickWinType.REVOKE_NOTIFICATION_LISTENERS -> stringResource(R.string.quick_win_revoke_notification_listeners_short)
         QuickWinType.REVOKE_ACCESSIBILITY_SERVICES -> stringResource(R.string.quick_win_revoke_accessibility_services_short)
         QuickWinType.REVOKE_DEVICE_ADMINS -> stringResource(R.string.quick_win_revoke_device_admins_short)
