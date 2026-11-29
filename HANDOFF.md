@@ -2,39 +2,37 @@
 
 - Format: 3
 - Project: Privamatic
-- Run: 21
+- Run: 22
 - Branch: feat/fix-list
-- Commit: 0a4cd87
-- Time: 2026-11-27T19:35:19+01:00
-- Deviations: none
+- Commit: 7878203
+- Time: 2026-11-29T18:21:25+01:00
+- Deviations: 3 (the words are in status.json, not in this public file)
 
 ## Where we are
-v1.6 run 4 (`feat/fix-list`): external review round 1 is resolved. It had no High, 1 Medium and 2 Low findings. Each was first shown to fail in a unit test, then fixed:
-- The "closest Settings page" message now appears only when a button had to fall back to the main Settings page.
-- The location Action counts the same apps as its points, so trusting one of two apps turns "2 apps, +8" into "1 app, +4".
-- Actions now change together with the score when you trust an app while a scan is running.
-The gate passes: 351 unit tests, 0 failures, and the debug build. There is no round 2 (your call). No phone was used in this round; the S8 results from the first round still hold. The branch is not merged: the Pixel 8 check comes first.
-Master still has the two device-verify chore merges waiting to be pushed.
+v1.6 run 4 (`feat/fix-list`, the ranked fix list) passed its Pixel 8 checks and is merged into master on this computer. Master is not pushed yet.
+On the Pixel 8 (fresh debug build):
+- The VPN tile shows +13 while Private DNS is off and says it includes Private DNS (+6); Private DNS keeps its own +6 tile.
+- Trusting notification-access apps one at a time lowers the tile: +15, +10, +5, then gone once only trusted apps are left. Google apps can't be trusted, by design.
+- Location access shows the right app count and points, and opens the location permissions page.
+- The Developer options tile includes USB debugging's points, and its page opens. Nothing was switched off.
+- The Chrome row shows the new text, −1 pt, no button.
+On the S8, "Check for updates" opens About phone with no "closest page" message. On the Pixel 8 the patch is current, so that button doesn't show there.
+Not checked on a phone: the Fingerprint tile's enrolment page. The tile only appears once a screen lock is set, and the Pixel 8 has none. Kept as an open item (your call: merge without it).
+Found: with one app, the Location access text reads "…all the time: 1. Set each one…", which looks like step 1 of a list. Noted for a copy batch.
+Gate: 351 unit tests, 0 failures; the debug build passes.
+Both phones are on their home screens with the new debug build. Every setting changed for the checks is back as it was.
 
 ## Blocked on you
-- Tell the session when the Pixel 8 is free for run 4's Pixel 8 check.
-- Push master.
+None
 
 ## Red flags
 None
 
 ## Pending decisions
-- "Show the combined gain once": the VPN tile shows 7 plus Private DNS's points, and Private DNS keeps its own tile at its own points. The reviewer agreed with this reading. Say if Private DNS should be hidden while the VPN tile is shown.
+- Closed (27 Nov): Private DNS keeps its own tile at its own points next to the VPN tile's combined gain. No change.
 
 ## Next step for chat
-Pixel 8 checks for run 4, then merge `feat/fix-list`:
-- the Fingerprint tile opens biometric enrolment;
-- with Private DNS off, the VPN tile includes its points;
-- the USB debugging tile and the Android 17 unknown rows;
-- Check for updates opens System update or About phone;
-- Location access opens the location permissions page;
-- the Chrome row shows the new text with no button;
-- trusting listener apps one by one lowers the tile's gain.
+Start v1.6 run 5 (Private DNS partial).
 
 ## Unapplied ROADMAP UPDATE blocks
 None
