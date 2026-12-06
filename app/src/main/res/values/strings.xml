@@ -62,28 +62,32 @@
     <!-- ============================================================ -->
     <string name="privacy_check_screen_lock_name">Screen Lock</string>
     <string name="privacy_check_screen_lock_description">Device should have a screen lock enabled (PIN, pattern, password, or biometric)</string>
-    <string name="privacy_check_screen_lock_recommendation">Enable a screen lock in Settings > Security > Screen lock to protect your device from unauthorized access.</string>
+    <string name="privacy_check_screen_lock_recommendation">Set a screen lock to protect your device from unauthorized access. In Settings, search for Screen lock.</string>
+    <string name="privacy_check_screen_lock_action">Set screen lock</string>
 
     <string name="privacy_check_device_encryption_name">Device Encryption</string>
     <string name="privacy_check_device_encryption_description">Device storage should be encrypted to protect your data if the device is lost or stolen</string>
-    <string name="privacy_check_device_encryption_recommendation">Enable device encryption in Settings > Security > Encryption (typically enabled by default on modern devices).</string>
+    <string name="privacy_check_device_encryption_recommendation">Turn on device encryption (on by default on modern devices). In Settings, search for Encryption.</string>
 
     <string name="privacy_check_biometric_auth_name">Biometric Authentication</string>
     <string name="privacy_check_biometric_auth_description">Biometric authentication should be enabled for added security</string>
-    <string name="privacy_check_biometric_auth_recommendation">Set up fingerprint or face unlock in Settings > Security > Biometrics for convenient and secure authentication. Note: if you regularly cross borders or face legal proceedings, a PIN-only setup offers stronger protection as it cannot be physically compelled.</string>
+    <string name="privacy_check_biometric_auth_recommendation">Set up fingerprint or face unlock for convenient and secure authentication. In Settings, search for Fingerprint. Note: if you regularly cross borders or face legal proceedings, a PIN-only setup offers stronger protection as it cannot be physically compelled.</string>
+    <string name="privacy_check_biometric_auth_action">Set up biometrics</string>
     <string name="privacy_check_biometric_auth_passing_note">Your biometric unlock is set up. Note: if you regularly cross borders or face legal proceedings, a PIN-only setup offers stronger protection as it cannot be physically compelled.</string>
 
     <string name="privacy_check_usb_debugging_name">USB Debugging</string>
     <string name="privacy_check_usb_debugging_description">USB debugging should be disabled for security</string>
-    <string name="privacy_check_usb_debugging_recommendation">Disable USB debugging in Settings > Developer options to prevent unauthorized access via USB connection.</string>
+    <string name="privacy_check_usb_debugging_recommendation">Turn off USB debugging in Developer options to prevent unauthorized access via USB connection.</string>
+    <string name="privacy_check_usb_debugging_action">Open developer options</string>
 
     <string name="privacy_check_developer_options_name">Developer Options</string>
     <string name="privacy_check_developer_options_description">Developer options should be disabled on personal devices</string>
-    <string name="privacy_check_developer_options_recommendation">Disable developer options in Settings > System > Developer options to reduce security risks.</string>
+    <string name="privacy_check_developer_options_recommendation">Turn off developer options to reduce security risks. In Settings, search for Developer options.</string>
+    <string name="privacy_check_developer_options_action">Open developer options</string>
 
     <string name="privacy_check_notification_listener_name">Notification Listener Access</string>
     <string name="privacy_check_notification_listener_description">Apps with notification listener permission can read ALL notifications including 2FA codes and messages</string>
-    <string name="privacy_check_notification_listener_recommendation">Review and revoke notification access for non-essential apps in Settings > Apps > Special app access > Notification access.</string>
+    <string name="privacy_check_notification_listener_recommendation">Review and revoke notification access for non-essential apps. In Settings, search for Notification access.</string>
     <string name="privacy_check_notification_listener_action">Manage Permissions</string>
 
     <string name="privacy_check_accessibility_service_name">Accessibility Service Access</string>
@@ -93,17 +97,17 @@
 
     <string name="privacy_check_device_admin_name">Device Administrator Apps</string>
     <string name="privacy_check_device_admin_description">Apps with device admin privileges have elevated control over your device</string>
-    <string name="privacy_check_device_admin_recommendation">Review and remove device admin access for non-essential apps in Settings > Security > Device admin apps.</string>
+    <string name="privacy_check_device_admin_recommendation">Review and remove device admin access for non-essential apps. In Settings, search for Device admin apps.</string>
     <string name="privacy_check_device_admin_action">Manage Admins</string>
 
     <string name="privacy_check_background_location_apps_name">Background Location Access</string>
     <string name="privacy_check_background_location_apps_description">Apps with background location permission can track your precise location at all times, even when not in use</string>
-    <string name="privacy_check_background_location_apps_recommendation">Review and restrict background location permissions in Settings > Location > App permissions. Only grant background location to apps that genuinely need it.</string>
+    <string name="privacy_check_background_location_apps_recommendation">Review and restrict background location permissions. Only grant location all the time to apps that genuinely need it. In Settings, search for App location permissions.</string>
     <string name="privacy_check_background_location_apps_action">Manage Permissions</string>
 
     <string name="privacy_check_security_patch_name">Security Patch</string>
     <string name="privacy_check_security_patch_description">Your device\'s security patch date shows when it last received fixes for known vulnerabilities. Older patches leave your device exposed to security risks that have since been fixed.</string>
-    <string name="privacy_check_security_patch_recommendation">Check for system updates in Settings > System > System update. If no updates are available, your device may be end-of-life and no longer supported by the manufacturer.</string>
+    <string name="privacy_check_security_patch_recommendation">Check for system updates. If no updates are available, your device may be end-of-life and no longer supported by the manufacturer.</string>
     <string name="privacy_check_security_patch_action">Check for updates</string>
     <string name="privacy_check_old_target_sdk_name">Outdated App Compatibility</string>
     <string name="privacy_check_old_target_sdk_description">Apps targeting Android 5.1 or older bypass modern permission controls and can access sensitive data without asking you first</string>
@@ -121,14 +125,16 @@
     <string name="privacy_check_vpn_connection_name">VPN Protection</string>
     <string name="privacy_check_vpn_connection_description">VPN should be active to protect network traffic</string>
     <string name="privacy_check_vpn_connection_recommendation">Enable a VPN connection to encrypt your internet traffic and protect your privacy online.</string>
+    <string name="privacy_check_vpn_connection_action">Open VPN settings</string>
 
     <string name="privacy_check_private_dns_name">Private DNS</string>
     <string name="privacy_check_private_dns_description">Private DNS encrypts your web lookups so your internet provider can\'t see which sites you visit</string>
-    <string name="privacy_check_private_dns_recommendation">Configure Private DNS in Settings > Network &amp; internet > Private DNS. Recommended: dns.quad9.net (privacy-focused, blocks malware) or dns.adguard-dns.com (blocks ads and trackers).</string>
+    <string name="privacy_check_private_dns_recommendation">Set a Private DNS provider. Recommended: dns.quad9.net (privacy-focused, blocks malware) or dns.adguard-dns.com (blocks ads and trackers). In Settings, search for Private DNS.</string>
+    <string name="privacy_check_private_dns_action">Open Private DNS</string>
 
     <string name="privacy_check_advertising_id_name">Advertising ID</string>
     <string name="privacy_check_advertising_id_description">Advertising ID enables cross-app tracking by advertisers</string>
-    <string name="privacy_check_advertising_id_recommendation">Disable or reset your Advertising ID in Settings > Privacy > Ads.</string>
+    <string name="privacy_check_advertising_id_recommendation">Delete or reset your Advertising ID. In Settings, search for Ads.</string>
     <string name="status_ad_id_not_applicable">Not applicable — no Google Play Services</string>
     <string name="status_ad_id_not_applicable_microg">Not applicable — microG in use</string>
     <string name="status_ad_id_not_applicable_disabled">Not applicable — Play Services disabled</string>
@@ -142,14 +148,17 @@
 
     <string name="privacy_check_wifi_scanning_name">Background Wi-Fi Scanning</string>
     <string name="privacy_check_wifi_scanning_description">Your phone silently broadcasts its identity to nearby networks even when Wi-Fi is off. Shops, malls, and airports already use this to track how long you stay and how often you visit.</string>
-    <string name="privacy_check_wifi_scanning_recommendation">Disable Wi-Fi and Bluetooth scanning in Settings > Location > Wi-Fi and Bluetooth scanning to prevent location tracking.</string>
+    <string name="privacy_check_wifi_scanning_recommendation">Turn off Wi-Fi and Bluetooth scanning to prevent location tracking. In Settings, search for Wi-Fi scanning.</string>
+    <string name="privacy_check_wifi_scanning_action">Open Wi-Fi scanning</string>
 
     <!-- ============================================================ -->
     <!-- PRIVACY CHECKS — GOOGLE SERVICES -->
     <!-- ============================================================ -->
     <string name="privacy_check_find_my_device_name">Find My Device</string>
     <string name="privacy_check_find_my_device_description">Google\'s Find My Device / Find Hub tracks device location — a security feature with a privacy cost. On Android 14+ the enabled state cannot be programmatically detected.</string>
-    <string name="privacy_check_find_my_device_recommendation">Disable in Settings > Security > Find My Device (or Find Hub on Android 14+) if privacy is a priority over theft protection.</string>
+    <string name="privacy_check_find_my_device_recommendation">Turn it off if privacy is a priority over theft protection. In Settings, search for Find My Device (Find Hub on Android 14 and later).</string>
+    <string name="privacy_check_find_my_device_action">Open Find Hub settings</string>
+    <string name="status_find_my_device_unknown">Can\'t be read on Android 14 and later. Check it in Settings.</string>
 
     <string name="privacy_check_google_play_services_name">Google Play Services</string>
     <string name="privacy_check_google_play_services_description">Google Play Services has deep access to your device and enables extensive tracking and data collection across all apps</string>
@@ -169,7 +178,7 @@
     <string name="privacy_check_default_keyboard_name">Default Keyboard</string>
     <string name="privacy_check_default_keyboard_description">Privacy-invasive keyboard detected as default</string>
     <string name="privacy_check_default_keyboard_recommendation">Switch to FUTO Keyboard (Play Store) for best privacy + features with offline voice typing, or AnySoftKeyboard (F-Droid &amp; Play Store) for a mature, highly customizable option.</string>
-    <string name="privacy_check_default_keyboard_action">Change Default</string>
+    <string name="privacy_check_default_keyboard_action">Open keyboard settings</string>
 
     <string name="privacy_check_default_sms_name">Default SMS/Messaging</string>
     <string name="privacy_check_default_sms_description">Privacy-invasive messaging app detected as default</string>
@@ -378,14 +387,14 @@
     <!-- MANUAL CHECK DETAIL — SHARED STEPS -->
     <!-- ============================================================ -->
     <string name="copy_manual_step_open_settings_device">Open Settings on your device</string>
-    <string name="copy_manual_step_nav_privacy_permissions">Navigate to Privacy → Permission manager</string>
+    <string name="copy_manual_step_nav_privacy_permissions">Open Permission manager (in Settings, search for it)</string>
 
     <!-- ============================================================ -->
     <!-- MANUAL CHECK DETAIL — LOCATION STEPS -->
     <!-- ============================================================ -->
     <string name="copy_manual_location_step_3">Tap "Location"</string>
     <string name="copy_manual_location_step_4">Look for apps with "Allowed all the time" or "Always" access</string>
-    <string name="copy_manual_location_step_5">For each app, tap it and change to "Allow only while using the app" or "Don\'t allow"</string>
+    <string name="copy_manual_location_step_5">For each app, tap it and change to "Allow only while using the app" or "Don\'t allow". For apps that came with your phone, Android may warn that basic features stop working. That\'s usually only true for maps and emergency features.</string>
 
     <!-- ============================================================ -->
     <!-- MANUAL CHECK DETAIL — CAMERA/MIC STEPS -->
@@ -407,7 +416,7 @@
     <!-- ============================================================ -->
     <!-- MANUAL CHECK DETAIL — ADVERTISING ID STEPS -->
     <!-- ============================================================ -->
-    <string name="copy_manual_adid_step_2">Navigate to Privacy → Ads</string>
+    <string name="copy_manual_adid_step_2">Open Ads (in Settings, search for Ads)</string>
     <string name="copy_manual_adid_step_3">Tap "Delete Advertising ID" and confirm</string>
 
     <!-- ============================================================ -->
@@ -492,9 +501,9 @@
     <string name="quick_win_disable_wifi_scanning_title">Disable Background Wi-Fi Scanning</string>
     <string name="quick_win_disable_wifi_scanning_description">Your phone is visible to nearby tracking systems even with Wi-Fi off</string>
     <string name="quick_win_disable_wifi_scanning_time">30 seconds</string>
-    <string name="quick_win_disable_wifi_scanning_action">Open Location Settings</string>
+    <string name="quick_win_disable_wifi_scanning_action">Open Wi-Fi scanning</string>
     <string name="quick_win_disable_wifi_scanning_short">Disable Wi-Fi Scan</string>
-    <string name="quick_win_disable_wifi_scanning_instructions">Even with Wi-Fi turned off, your phone regularly broadcasts a signal that nearby receivers can pick up. Shopping malls, airports, and retailers already use this commercially to track visitor movements. Disabling it makes your phone invisible to these systems with no noticeable impact on daily use.\n\nSteps:\n1. Open Settings app\n2. Go to \'Location\'\n3. Tap \'Location services\' or \'Wi-Fi and Bluetooth scanning\'\n4. Disable \'Wi-Fi scanning\'</string>
+    <string name="quick_win_disable_wifi_scanning_instructions">Even with Wi-Fi turned off, your phone regularly broadcasts a signal that nearby receivers can pick up. Shopping malls, airports, and retailers already use this commercially to track visitor movements. Disabling it makes your phone invisible to these systems with no noticeable impact on daily use.\n\nSteps:\n1. Tap \'Open Wi-Fi scanning\'\n2. Turn off \'Wi-Fi scanning\' (on some phones it\'s under \'Location services\' or \'Improve accuracy\')\n3. Come back here: Privamatic checks again</string>
 
     <!-- ============================================================ -->
     <!-- QUICK WIN TYPES — DISABLE ADVERTISING ID -->
@@ -542,9 +551,9 @@
     <string name="quick_win_replace_keyboard_title">Replace Keyboard</string>
     <string name="quick_win_replace_keyboard_description">Switch to privacy-focused keyboard</string>
     <string name="quick_win_replace_keyboard_time">2 minutes</string>
-    <string name="quick_win_replace_keyboard_action">Open Default App Settings</string>
+    <string name="quick_win_replace_keyboard_action">Open keyboard settings</string>
     <string name="quick_win_replace_keyboard_short">Keyboard</string>
-    <string name="quick_win_replace_keyboard_instructions">Your current keyboard may send your typing data to cloud servers for processing.\n\nRecommended alternatives:\n• FUTO Keyboard (Play Store)\n  Best privacy + features, offline voice typing\n• AnySoftKeyboard (F-Droid &amp; Play Store)\n  Mature, highly customizable\n\nOr explore more options:\n→ F-Droid: Browse privacy keyboards\n→ Privacy Guides: privacyguides.org/android\n\nSteps:\n1. Open F-Droid or Play Store\n2. Search \'privacy keyboard\'\n3. Install keyboard\n4. Open Settings → System → Languages &amp; Input\n5. Tap \'On-screen keyboard\' or \'Virtual keyboard\'\n6. Select your new keyboard as default</string>
+    <string name="quick_win_replace_keyboard_instructions">Your current keyboard may send your typing data to cloud servers for processing.\n\nRecommended alternatives:\n• FUTO Keyboard (Play Store)\n  Best privacy + features, offline voice typing\n• AnySoftKeyboard (F-Droid &amp; Play Store)\n  Mature, highly customizable\n\nOr explore more options:\n→ F-Droid: Browse privacy keyboards\n→ Privacy Guides: privacyguides.org/android\n\nSteps:\n1. Open F-Droid or Play Store\n2. Search \'privacy keyboard\'\n3. Install keyboard\n4. Tap \'Open keyboard settings\'\n5. Tap \'On-screen keyboard\' (on some phones \'Virtual keyboard\') and turn on your new keyboard\n6. Select your new keyboard as default\n7. Come back here: Privamatic checks again</string>
 
     <!-- ============================================================ -->
     <!-- QUICK WIN TYPES — REPLACE DEFAULT SMS -->
@@ -627,7 +636,7 @@
     <!-- QUICK WIN TYPES — REVIEW BACKGROUND LOCATION -->
     <!-- ============================================================ -->
     <string name="quick_win_review_background_location_title">Review background location</string>
-    <string name="fmt_quick_win_review_background_location_description">Apps that can see your location all the time: %d. Set each one to \'Allow only while using the app\', unless it truly needs more.</string>
+    <string name="fmt_quick_win_review_background_location_description">Apps that can see your location all the time: %d\nSet each one to \'Allow only while using the app\', unless it truly needs more.</string>
     <string name="quick_win_review_background_location_action">Open location permissions</string>
     <string name="quick_win_review_background_location_short">Location access</string>
     <string name="quick_win_review_background_location_instructions">Steps:\n1. Tap \'Open location permissions\'\n2. Tap \'App location permissions\'\n3. Under \'Allowed all the time\', tap each app you installed and haven\'t trusted in Privamatic, and choose \'Allow only while using the app\'\n4. Come back here: Privamatic checks again\n\nFor apps that came with your phone, Android may say basic features stop working. That\'s usually only true for maps and emergency features.</string>

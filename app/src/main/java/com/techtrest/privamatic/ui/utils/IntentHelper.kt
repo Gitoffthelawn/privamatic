@@ -2,6 +2,7 @@ package com.techtrest.privamatic.ui.utils
 
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -26,7 +27,9 @@ internal data class SettingsTarget(
     /** Settings' search-result highlight; an internal, ignored where unsupported. */
     val highlightKey: String? = null,
     /** Launch only if a system app handles it with a priority above 0 (system update). */
-    val needsSystemHandler: Boolean = false
+    val needsSystemHandler: Boolean = false,
+    /** An explicit activity, "package/class", for pages that have no public action. */
+    val component: String? = null
 )
 
 /**
@@ -110,13 +113,22 @@ object IntentHelper {
                 listOf(SettingsTarget(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), settings)
             ActionType.ACCESSIBILITY_SETTINGS ->
                 listOf(SettingsTarget(Settings.ACTION_ACCESSIBILITY_SETTINGS), settings)
-            ActionType.DEVICE_ADMIN_SETTINGS -> listOf(security, settings)
+            ActionType.DEVICE_ADMIN_SETTINGS -> listOf(
+                SettingsTarget(Intent.ACTION_MAIN, component = DEVICE_ADMIN_ACTIVITY),
+                security,
+                settings
+            )
             ActionType.DEFAULT_APPS_SETTINGS -> listOf(
                 SettingsTarget(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
                 SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
             )
             ActionType.PRIVACY_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS), settings)
             ActionType.NETWORK_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS), settings)
+            // No Private DNS action exists: network settings with its row highlighted (spec 5)
+            ActionType.PRIVATE_DNS_SETTINGS -> listOf(
+                SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS, highlightKey = "private_dns_settings"),
+                settings
+            )
             ActionType.LOCATION_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_LOCATION_SOURCE_SETTINGS), settings)
             ActionType.SECURITY_SETTINGS -> listOf(security, settings)
             ActionType.APP_MANAGEMENT_SETTINGS -> listOf(
@@ -149,15 +161,51 @@ object IntentHelper {
                 SettingsTarget(Settings.ACTION_DEVICE_INFO_SETTINGS),
                 settings
             )
+            // Hidden action, no permission; WIFI_SCANNING_SETTINGS would need CHANGE_WIFI_STATE
+            ActionType.WIFI_SCANNING_SETTINGS -> listOf(
+                SettingsTarget(LOCATION_SCANNING_SETTINGS),
+                SettingsTarget(Settings.ACTION_LOCATION_SOURCE_SETTINGS),
+                settings
+            )
+            // Permission manager itself needs a system permission. Below Android 10 the privacy
+            // action opens Backup in AOSP, so Android 9 goes straight to Apps.
+            ActionType.PRIVACY_CONTROLS -> listOfNotNull(
+                SettingsTarget(PRIVACY_CONTROLS).takeIf { sdkInt >= Build.VERSION_CODES.TIRAMISU },
+                SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS)
+                    .takeIf { sdkInt in Build.VERSION_CODES.Q until Build.VERSION_CODES.TIRAMISU },
+                SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
+            )
+            // No unused-apps page before Android 12
+            ActionType.UNUSED_APPS -> listOfNotNull(
+                SettingsTarget(MANAGE_UNUSED_APPS).takeIf { sdkInt >= Build.VERSION_CODES.S },
+                SettingsTarget(Intent.ACTION_MAIN, component = APP_DASHBOARD_ACTIVITY, highlightKey = "hibernated_apps")
+                    .takeIf { sdkInt >= Build.VERSION_CODES.S },
+                SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
+            )
+            ActionType.AD_ID_SETTINGS -> listOf(
+                SettingsTarget(Intent.ACTION_MAIN, component = ADS_IDENTITY_ACTIVITY),
+                SettingsTarget(Intent.ACTION_MAIN, component = ADS_SETTINGS_ACTIVITY),
+                when {
+                    sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> SettingsTarget(PRIVACY_ADVANCED_SETTINGS)
+                    sdkInt >= Build.VERSION_CODES.Q -> SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS)
+                    else -> settings
+                }
+            )
+            ActionType.INPUT_METHOD_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_INPUT_METHOD_SETTINGS), settings)
         }
     }
 
-    private fun SettingsTarget.toIntent(): Intent = Intent(action).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        packageName?.let { data = Uri.parse("package:$it") }
-        highlightKey?.let { key ->
-            putExtra(EXTRA_FRAGMENT_ARG_KEY, key)
-            putExtra(EXTRA_SHOW_FRAGMENT_ARGS, Bundle().apply { putString(EXTRA_FRAGMENT_ARG_KEY, key) })
+    private fun SettingsTarget.toIntent(): Intent {
+        // Read before apply {}: inside it, "component" is the Intent's own property
+        val explicit = component?.let { ComponentName.unflattenFromString(it) }
+        return Intent(action).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            explicit?.let { setComponent(it) }
+            packageName?.let { data = Uri.parse("package:$it") }
+            highlightKey?.let { key ->
+                putExtra(EXTRA_FRAGMENT_ARG_KEY, key)
+                putExtra(EXTRA_SHOW_FRAGMENT_ARGS, Bundle().apply { putString(EXTRA_FRAGMENT_ARG_KEY, key) })
+            }
         }
     }
 
@@ -176,6 +224,24 @@ object IntentHelper {
 
     // Hidden in android.provider.Settings; no permission needed
     private const val SYSTEM_UPDATE_SETTINGS = "android.settings.SYSTEM_UPDATE_SETTINGS"
+    private const val LOCATION_SCANNING_SETTINGS = "android.settings.LOCATION_SCANNING_SETTINGS"
+    private const val PRIVACY_CONTROLS = "android.settings.PRIVACY_CONTROLS"
+    private const val PRIVACY_ADVANCED_SETTINGS = "android.settings.PRIVACY_ADVANCED_SETTINGS"
+
+    // Public since Android 12, but it may need a permission this app doesn't hold: the chain
+    // then moves on (spec section 5: kept first only if it opens on the Pixel 8)
+    private const val MANAGE_UNUSED_APPS = "android.intent.action.MANAGE_UNUSED_APPS"
+
+    // Explicit activities for pages without a public action; a missing or unexported one
+    // throws, and the chain moves on
+    private const val DEVICE_ADMIN_ACTIVITY =
+        "com.android.settings/com.android.settings.Settings\$DeviceAdminSettingsActivity"
+    private const val APP_DASHBOARD_ACTIVITY =
+        "com.android.settings/com.android.settings.Settings\$AppDashboardActivity"
+    private const val ADS_IDENTITY_ACTIVITY =
+        "com.google.android.gms/com.google.android.gms.adsidentity.settings.AdsIdentitySettingsActivity"
+    private const val ADS_SETTINGS_ACTIVITY =
+        "com.google.android.gms/com.google.android.gms.adid.settings.AdsSettingsActivity"
     private const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
     private const val EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args"
 }

@@ -21,7 +21,9 @@ enum class PrivacyCheck(
         displayName = R.string.privacy_check_screen_lock_name,
         pointDeduction = 11,
         description = R.string.privacy_check_screen_lock_description,
-        recommendation = R.string.privacy_check_screen_lock_recommendation
+        recommendation = R.string.privacy_check_screen_lock_recommendation,
+        actionType = ActionType.SCREEN_LOCK_SETTINGS,
+        actionLabel = R.string.privacy_check_screen_lock_action
     ),
     DEVICE_ENCRYPTION(
         displayName = R.string.privacy_check_device_encryption_name,
@@ -33,19 +35,25 @@ enum class PrivacyCheck(
         displayName = R.string.privacy_check_biometric_auth_name,
         pointDeduction = 2,
         description = R.string.privacy_check_biometric_auth_description,
-        recommendation = R.string.privacy_check_biometric_auth_recommendation
+        recommendation = R.string.privacy_check_biometric_auth_recommendation,
+        actionType = ActionType.BIOMETRIC_ENROLL,
+        actionLabel = R.string.privacy_check_biometric_auth_action
     ),
     USB_DEBUGGING(
         displayName = R.string.privacy_check_usb_debugging_name,
         pointDeduction = 4,
         description = R.string.privacy_check_usb_debugging_description,
-        recommendation = R.string.privacy_check_usb_debugging_recommendation
+        recommendation = R.string.privacy_check_usb_debugging_recommendation,
+        actionType = ActionType.DEVELOPER_SETTINGS,
+        actionLabel = R.string.privacy_check_usb_debugging_action
     ),
     DEVELOPER_OPTIONS(
         displayName = R.string.privacy_check_developer_options_name,
         pointDeduction = 1,
         description = R.string.privacy_check_developer_options_description,
-        recommendation = R.string.privacy_check_developer_options_recommendation
+        recommendation = R.string.privacy_check_developer_options_recommendation,
+        actionType = ActionType.DEVELOPER_SETTINGS,
+        actionLabel = R.string.privacy_check_developer_options_action
     ),
     NOTIFICATION_LISTENER(
         displayName = R.string.privacy_check_notification_listener_name,
@@ -76,7 +84,7 @@ enum class PrivacyCheck(
         pointDeduction = 4,
         description = R.string.privacy_check_background_location_apps_description,
         recommendation = R.string.privacy_check_background_location_apps_recommendation,
-        actionType = ActionType.LOCATION_SETTINGS,
+        actionType = ActionType.LOCATION_PERMISSIONS,
         actionLabel = R.string.privacy_check_background_location_apps_action
     ),
     SECURITY_PATCH(
@@ -103,13 +111,17 @@ enum class PrivacyCheck(
         displayName = R.string.privacy_check_vpn_connection_name,
         pointDeduction = 7,
         description = R.string.privacy_check_vpn_connection_description,
-        recommendation = R.string.privacy_check_vpn_connection_recommendation
+        recommendation = R.string.privacy_check_vpn_connection_recommendation,
+        actionType = ActionType.VPN_SETTINGS,
+        actionLabel = R.string.privacy_check_vpn_connection_action
     ),
     PRIVATE_DNS(
         displayName = R.string.privacy_check_private_dns_name,
         pointDeduction = 6,
         description = R.string.privacy_check_private_dns_description,
-        recommendation = R.string.privacy_check_private_dns_recommendation
+        recommendation = R.string.privacy_check_private_dns_recommendation,
+        actionType = ActionType.PRIVATE_DNS_SETTINGS,
+        actionLabel = R.string.privacy_check_private_dns_action
     ),
     ADVERTISING_ID(
         displayName = R.string.privacy_check_advertising_id_name,
@@ -121,7 +133,9 @@ enum class PrivacyCheck(
         displayName = R.string.privacy_check_wifi_scanning_name,
         pointDeduction = 2,
         description = R.string.privacy_check_wifi_scanning_description,
-        recommendation = R.string.privacy_check_wifi_scanning_recommendation
+        recommendation = R.string.privacy_check_wifi_scanning_recommendation,
+        actionType = ActionType.WIFI_SCANNING_SETTINGS,
+        actionLabel = R.string.privacy_check_wifi_scanning_action
     ),
 
     // ===== GOOGLE SERVICES =====
@@ -129,7 +143,9 @@ enum class PrivacyCheck(
         displayName = R.string.privacy_check_find_my_device_name,
         pointDeduction = 0,
         description = R.string.privacy_check_find_my_device_description,
-        recommendation = R.string.privacy_check_find_my_device_recommendation
+        recommendation = R.string.privacy_check_find_my_device_recommendation,
+        actionType = ActionType.SECURITY_SETTINGS,
+        actionLabel = R.string.privacy_check_find_my_device_action
     ),
     GOOGLE_PLAY_SERVICES(
         displayName = R.string.privacy_check_google_play_services_name,
@@ -154,7 +170,7 @@ enum class PrivacyCheck(
         pointDeduction = 3,
         description = R.string.privacy_check_default_keyboard_description,
         recommendation = R.string.privacy_check_default_keyboard_recommendation,
-        actionType = ActionType.DEFAULT_APPS_SETTINGS,
+        actionType = ActionType.INPUT_METHOD_SETTINGS,
         actionLabel = R.string.privacy_check_default_keyboard_action
     ),
     DEFAULT_SMS(

@@ -129,7 +129,7 @@ enum class QuickWinType(
         description = R.string.quick_win_disable_wifi_scanning_description,
         timeEstimate = "30 seconds",
         icon = Icons.Default.LocationOff,
-        actionType = ActionType.LOCATION_SETTINGS,
+        actionType = ActionType.WIFI_SCANNING_SETTINGS,
         actionLabel = R.string.quick_win_disable_wifi_scanning_action,
         instructions = R.string.quick_win_disable_wifi_scanning_instructions
     ),
@@ -139,7 +139,7 @@ enum class QuickWinType(
         description = R.string.quick_win_disable_advertising_id_description,
         timeEstimate = "30 seconds",
         icon = Icons.Default.AdUnits,
-        actionType = ActionType.PRIVACY_SETTINGS,
+        actionType = ActionType.AD_ID_SETTINGS,
         actionLabel = R.string.quick_win_disable_advertising_id_action,
         instructions = R.string.quick_win_disable_advertising_id_instructions
     ),
@@ -182,7 +182,7 @@ enum class QuickWinType(
         description = R.string.quick_win_replace_keyboard_description,
         timeEstimate = "2 minutes",
         icon = Icons.Default.Keyboard,
-        actionType = ActionType.DEFAULT_APPS_SETTINGS,
+        actionType = ActionType.INPUT_METHOD_SETTINGS,
         actionLabel = R.string.quick_win_replace_keyboard_action,
         instructions = R.string.quick_win_replace_keyboard_instructions
     ),
