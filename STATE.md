@@ -51,7 +51,7 @@ Inside the sandbox `.claude/hooks`, `.claude/agents`, `.claude/skills`, the sett
   the ImageView's image, but the card is its background (also on `master`). Card draws opaque, so readable. Confirmed on the S8 (2026-11-07: 76 and 100 draw identically), so it can be fixed and verified there; no API 30 emulator needed.
 - [ ] [M] Legacy-rules and real-D2D check (optional): same bmgr cycle on an API 30 emulator, plus one phone-to-phone transfer.
 - [x] [S] (done 27 Nov, Oliver) Install the proposed device-verify rules: copy `scripts/device-verify.md.proposed` over `.claude/agents/device-verify.md` (the sandbox keeps `.claude/agents` read-only; Oliver). Then the two ROADMAP device-verify items tick.
-- [ ] [S] Install the 29 Nov device-verify rules (`--rerun-tasks` + checksum, no device-info screenshots): Oliver copies `scripts/device-verify.md.proposed` over `.claude/agents/device-verify.md`; then a session commits his copy on a feature branch and deletes the proposal, and Oliver merges it (CLAUDE.md, Git).
+- [x] [S] Install the 29 Nov device-verify rules (`--rerun-tasks` + checksum, no device-info screenshots): Oliver copied `scripts/device-verify.md.proposed` over `.claude/agents/device-verify.md` (6 Dec) and restarted the session; his copy is committed on `chore/install-device-verify-rules-dec` (identical to the proposal), the proposal deleted. Oliver merges it.
 - [ ] [S] device-verify can't restore a named wallpaper: the picker has no recents list. Reapplying the lock screen's photo to Home works
   while the lock screen still has it.
 

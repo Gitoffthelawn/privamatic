@@ -63,6 +63,12 @@ adb -s <serial> pull /sdcard/Download/PV_shot.png /home/techtresthome/claude-scr
 - Never run server-wide adb commands, not even to recover: no `kill-server`, `start-server`, `reconnect`, `root`,
   `unroot`, `remount`, `tcpip`, `usb`, `disconnect`.
 
+**No screenshots of device information.**
+- Never keep a screenshot of About phone, Software information, Status, device info or any screen that shows a
+  serial number or IMEI (HQ rule for every project, 29 Nov). If a check lands on such a screen, describe it in text
+  from `uiautomator dump` (screen title and the rows that prove the check; never the serial or IMEI) instead of a screenshot.
+  If you took one by mistake, delete it from `docs/screens/<run>/` at once and say so in the report.
+
 **The screenshot path is for screenshots only.**
 - Screenshots only via `shell screencap -p /sdcard/Download/PV_shot.png` plus the fixed pull (Pipeline step 4); never `exec-out`.
 - `/sdcard/Download/PV_shot.png` and the fixed pull carry only screenshots you took with `screencap`. Never copy any
@@ -77,13 +83,20 @@ Do not reword, split, wrap or chain it to get around the refusal.
 
 Run from the repo root. Skip a step only if the prompt says so (for example "use the APK already built").
 
-1. **Build.** First `date`, then delete the old APK so Gradle must package a new one even when its inputs are unchanged:
-   `rm -f app/build/outputs/apk/debug/app-debug.apk`
-   `JAVA_HOME=/home/techtresthome/.local/share/jdk/temurin-21 ./gradlew :app:assembleDebug`
+1. **Build.** First `date`, then build with `--rerun-tasks`, so Gradle packages a new APK even when it thinks its inputs
+   are unchanged. Never delete the old APK or any other build output (not permitted; a refused delete once left a stale APK):
+   `JAVA_HOME=/home/techtresthome/.local/share/jdk/temurin-21 ./gradlew :app:assembleDebug --rerun-tasks`
    Then confirm the APK is fresh: `ls -l --time-style=full-iso app/build/outputs/apk/debug/app-debug.apk` and `date`.
    The APK's mtime must be after the build started. If it isn't, the verdict for the whole run is FAIL (stale APK).
+   Record its checksum: `sha256sum app/build/outputs/apk/debug/app-debug.apk`.
 2. **Install.** First `adb devices -l`: the phone must show as `device` (otherwise see "When a phone isn't ready"). Then
    `adb -s <test serial> install -r app/build/outputs/apk/debug/app-debug.apk`
+   Then prove the phone runs this APK, one call each:
+   `adb -s <test serial> shell pm path com.techtrest.privamatic.debug` (prints `package:<path>/base.apk`)
+   `adb -s <test serial> shell sha256sum <that path>` (if the phone has no `sha256sum`, use `md5sum` here and
+   `md5sum app/build/outputs/apk/debug/app-debug.apk` on the computer).
+   The two checksums must be equal. If they differ, the verdict for the whole run is FAIL (stale install).
+   Do this on every phone you install on, and report both checksums.
 3. **Cold start.**
    `adb -s <test serial> shell am force-stop com.techtrest.privamatic.debug`
    `adb -s <test serial> shell logcat -c -b crash`
@@ -112,6 +125,7 @@ APK: <ls -l line>   now: <date>   fresh: yes/no
 
 ## Install / launch
 <install output>
+APK sha256: <computer>   installed sha256: <phone>   equal: yes/no   (one line per phone)
 <am start -W output: Status, LaunchState, TotalTime>
 
 ## Screenshots
