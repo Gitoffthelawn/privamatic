@@ -14,6 +14,11 @@ Context: first review. Risky run (scoring). The S8 (Samsung, Android 9) shows an
 unset private_dns_mode as Off in its own settings; the app scores unset as
 Automatic (−3) by design (spec call 16), so don't report that alone.
 
+Added to this round before it ran (Oliver, 6 Dec): when private_dns_mode is
+unset, the checker reads private_dns_default_mode and uses it if the phone
+sets one; only when both are unset is it Automatic (−3). An explicit mode
+always wins. On the S8 both read null, so its result is unchanged.
+
 Standing invariants — check that each holds on every path this diff touches:
 1. Offline: no INTERNET permission, no network calls, no new dependency that
    can reach the network.
@@ -40,4 +45,10 @@ Run-specific invariants:
    Private DNS" adds exactly the Private DNS deduction, and the fixed
    snackbar reports the same number.
 10. Judged by the setting, not the network: no new permission, no network
-    probe, no new system API beyond Settings.Global reads already used.
+    probe, no new system API beyond Settings.Global reads (the one new key,
+    private_dns_default_mode, is read the same way and only when the mode
+    is unset).
+11. Default-mode fallback: an unset mode with default "off" costs 6 like
+    off, with default "opportunistic" costs 3; a set mode ignores the
+    default; a default outside the AOSP values is unknown at 0, like an
+    unknown mode; the VPN rule still passes all of them.
