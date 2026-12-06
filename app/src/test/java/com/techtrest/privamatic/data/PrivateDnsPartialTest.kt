@@ -106,6 +106,52 @@ class PrivateDnsPartialTest {
         assertEquals(0, issue.pointDeduction)
     }
 
+    // ===== Unset mode: the phone's default mode first (Oliver, 6 Dec) =====
+
+    private fun unsetWithDefault(defaultMode: String?) =
+        checker.privateDnsIssueForMode(null, null, defaultMode = defaultMode)
+
+    @Test
+    fun `unset with default off fails at 6 like off`() {
+        val issue = unsetWithDefault("off")
+        assertFalse(issue.isSecure)
+        assertFalse(issue.isPartial)
+        assertFalse(issue.isUnknown)
+        assertEquals(6, issue.pointDeduction)
+        assertEquals(OFF, issue.currentStatus)
+        assertTrue(issue.technicalDetails!!.contains("private_dns_default_mode: off"))
+    }
+
+    @Test
+    fun `unset with default opportunistic is partial at 3`() {
+        val issue = unsetWithDefault("opportunistic")
+        assertTrue(issue.isPartial)
+        assertEquals(3, issue.pointDeduction)
+        assertEquals(AUTOMATIC, issue.currentStatus)
+    }
+
+    @Test
+    fun `both unset stays Automatic at 3`() {
+        val issue = unsetWithDefault(null)
+        assertTrue(issue.isPartial)
+        assertEquals(3, issue.pointDeduction)
+        assertEquals(AUTOMATIC, issue.currentStatus)
+    }
+
+    @Test
+    fun `an explicit mode ignores the default`() {
+        assertEquals(3, checker.privateDnsIssueForMode("opportunistic", null, defaultMode = "off").pointDeduction)
+        assertEquals(6, checker.privateDnsIssueForMode("off", null, defaultMode = "opportunistic").pointDeduction)
+        assertTrue(checker.privateDnsIssueForMode("hostname", "dns.quad9.net", defaultMode = "off").isSecure)
+        assertEquals(6, checker.privateDnsIssueForMode("hostname", "", defaultMode = "opportunistic").pointDeduction)
+    }
+
+    @Test
+    fun `the VPN rule also covers unset with default off`() {
+        assertTrue(checker.privateDnsIssue(null, null, defaultMode = "off", vpnActive = { true }).isSecure)
+        assertEquals(6, checker.privateDnsIssue(null, null, defaultMode = "off", vpnActive = { false }).pointDeduction)
+    }
+
     @Test
     fun `the partial value is derived from the enum, not typed again`() {
         assertEquals(PrivacyCheck.PRIVATE_DNS.pointDeduction / 2, PrivacyCheck.PRIVATE_DNS.partialDeduction)
