@@ -1,0 +1,541 @@
+diff --git a/STATE.md b/STATE.md
+index d7d986c..ead19aa 100644
+--- a/STATE.md
++++ b/STATE.md
+@@ -25,11 +25,9 @@ Inside the sandbox `.claude/hooks`, `.claude/agents`, `.claude/skills`, the sett
+ 
+ ## Next
+ 
+-- [ ] [L] v1.6 "the loop" (spec `docs/decisions/v1.6-fix-to-result.md`, sections 6–7): runs 1, 2+3 as one branch, 4, 5, 6, 9, release; about 12.25 evenings. Run 1 is merged. Run 2+3 `feat/rescan-in-place` is built and through its Pixel 8 gate (24 Nov); review round 1 (2 High, 2 Medium, 4 Low) is fixed (one Low rejected) and re-checked on the Pixel 8 (25 Nov). External review round 2 (no High, 1 Medium, 2 Low) is resolved and the branch is merged into local `master` (26 Nov, not pushed); run 4 `feat/fix-list` is through its S8 gate, review round 1 (fixed, 27 Nov) and its Pixel 8 checks, and merged into local `master` (29 Nov, not pushed). Next: run 5 (Private DNS partial).
++- [ ] [L] v1.6 "the loop" (spec `docs/decisions/v1.6-fix-to-result.md`, sections 6–7): runs 1, 2+3 as one branch, 4, 5, 6, 9, release; about 12.25 evenings. Run 1 is merged. Run 2+3 `feat/rescan-in-place` is built and through its Pixel 8 gate (24 Nov); review round 1 (2 High, 2 Medium, 4 Low) is fixed (one Low rejected) and re-checked on the Pixel 8 (25 Nov). External review round 2 (no High, 1 Medium, 2 Low) is resolved and the branch is merged into local `master` (26 Nov, not pushed); run 4 `feat/fix-list` is through its S8 gate, review round 1 (fixed, 27 Nov) and its Pixel 8 checks, and merged into `master` (29 Nov, pushed by 6 Dec). Runs 5, 6 and 9 are built and phone-checked on their branches (`feat/private-dns-partial`, `feat/settings-deep-links`, `feat/biggest-wins`, 6 Dec), not merged: each waits for its Cursor review round 1, then merge (each adds a STATE entry at a different place). Then the release run (What's new with the Private DNS line, spec 4.9).
+ - [ ] [S] Run 4: Fingerprint tile opens biometric enrolment, not verified on a phone. The tile shows only once a screen lock is set (call 1); the Pixel 8 has none and the S8 has no Biometrics check (Android 9). Check it once a phone with a screen lock and no fingerprint is free (Oliver, 29 Nov: merge without it).
+-- [ ] [S] Copy: with one app, the Location access detail reads "…all the time: 1. Set each one to…", which looks like step 1 of a list (spec 4.1 wording, seen on the Pixel 8 29 Nov). For a copy batch, e.g. "Apps that can see your location all the time: %d" on its own line.
+-- [x] [S] (25 Nov, c07–c13) Run 2+3: on long Quick Win pages the result snackbar covers Check again (below the fold) for up to 10 s; fix in the review round, e.g. keep Check again in view after a result or lift the snackbar above it (Oliver, 24 Nov)
+-- [x] [S] (24 Nov, b18) Run 2+3 copy: when the uninstall Quick Win's trailing rescan sentence goes, make its steps consistent: step 2 "Tap 'Uninstall'" quoted like step 1, no full stops on the steps (Oliver, 23 Nov).
++- [x] [S] (built 6 Dec on `feat/settings-deep-links`, not seen on a phone) Copy: with one app, the Location access detail reads "…all the time: 1. Set each one to…", which looks like step 1 of a list (spec 4.1 wording, seen on the Pixel 8 29 Nov). For a copy batch, e.g. "Apps that can see your location all the time: %d" on its own line.
+ - [ ] [S] Tab tap while the pager still moves to another tab: it can stay stuck between two pages (seen 25 Nov with slow animations; same lines on `master`).
+   Also covers run 2+3 review round 2 M1 (swipe recovery in the drag→fling gap) and L2 (`isSettled` ignores `isScrollInProgress`): one pager-navigation run (Oliver, 26 Nov).
+ - [ ] [S] TalkBack pass over the scan result snackbar and the Quick Win page closing in the same frame: not verified on a phone (run 2+3, rounds 1–2); do it at a later release check.
+@@ -50,7 +48,6 @@ Inside the sandbox `.claude/hooks`, `.claude/agents`, `.claude/skills`, the sett
+ - [ ] [M] Widget opacity on Android 8–11 does nothing (review round 1 M1, rejected for this release by Oliver). `setImageAlpha` acts on
+   the ImageView's image, but the card is its background (also on `master`). Card draws opaque, so readable. Confirmed on the S8 (2026-11-07: 76 and 100 draw identically), so it can be fixed and verified there; no API 30 emulator needed.
+ - [ ] [M] Legacy-rules and real-D2D check (optional): same bmgr cycle on an API 30 emulator, plus one phone-to-phone transfer.
+-- [x] [S] (done 27 Nov, Oliver) Install the proposed device-verify rules: copy `scripts/device-verify.md.proposed` over `.claude/agents/device-verify.md` (the sandbox keeps `.claude/agents` read-only; Oliver). Then the two ROADMAP device-verify items tick.
+ - [ ] [S] Install the 29 Nov device-verify rules (`--rerun-tasks` + checksum, no device-info screenshots): Oliver copies `scripts/device-verify.md.proposed` over `.claude/agents/device-verify.md`; then a session commits his copy on a feature branch and deletes the proposal, and Oliver merges it (CLAUDE.md, Git).
+ - [ ] [S] device-verify can't restore a named wallpaper: the picker has no recents list. Reapplying the lock screen's photo to Home works
+   while the lock screen still has it.
+@@ -63,7 +60,7 @@ Inside the sandbox `.claude/hooks`, `.claude/agents`, `.claude/skills`, the sett
+ 
+   See HANDOFF.md: HQ's command keeps this list there.
+ 
+-Done items moved from Next on 2026-10-25: `docs/state-archive/2026-10.md`.
++Done items moved from Next on 2026-10-25: `docs/state-archive/2026-10.md`; on 2026-12-06: `docs/state-archive/2026-11.md`.
+ 
+ ## Guard hook
+ 
+@@ -141,3 +138,10 @@ It is the real guard. The allow and deny lists are a convenience.
+ 
+ The 2026-11-27 v1.6 run 4 build and review run, the 2026-11-27 device-verify rules run, the 2026-11-26 v1.6 run 2+3 review round 2 and merge, the 2026-11-25 v1.6 run 2+3 external review round 1, the 2026-11-24 v1.6 run 2+3 build and first Pixel 8 gate, the 2026-11-23 v1.6 run 1 (stock-safe advice), v1.6 spec decisions run, v1.6 spec design run and v1.5.3 release run, the 2026-11-22 overnight readout run, the 2026-11-22 BootReceiver re-arm run, the 2026-11-22 guard serial assignments run, the 2026-11-21 snapshot fix build, review and evening Pixel 8 runs, the 2026-11-21 snapshot alarm time design run, the 2026-11-21 48 h change cap run, the 2026-11-20 HQ section v1.3 run, the 2026-11-18 runs (wrap-up, review branch stays checked out, widget hardening review), the 2026-11-17 runs (device-verify under the sandbox, HQ section v1.2), the 2026-11-10 sandbox run (with its 11-11 follow-up and tiny pass), the 2026-11-07 run (legacy test device) and the 2026-11-05 runs (private device details, second layer and branch cleanup, inbox `STATE:` lines): `docs/state-archive/2026-11.md`.
+ Earlier runs of this feature (2026-10-24 review round 1 and merge, build rounds 2–3, 2026-10-23, 2026-10-22 rounds A–D, 2026-10-21 design run) and the 2026-10-25 release, keyboard and tracker-contract runs: `docs/state-archive/2026-10.md`.
++
++### 2026-12-06 — v1.6 run 9: Biggest wins (`feat/biggest-wins`; Pixel 8, S8 look)
++
++- [x] Built per spec 4.10 and call 14: `RankedFixes.rankedFixes` = active Quick Wins at their gain + due manual reviews at `pointValue` (5), biggest first, Quick Wins first on a tie; Dashboard card "Biggest wins" with the first 3, each tappable (Quick Win detail, Ad ID screen, or the review), "All actions" → Actions; no card when empty; the Actions tile counts the same list. Oliver's call: the Advertising ID review counts the Ad ID check's deduction and only when the "Disable Ad ID" Quick Win isn't listed (one fix, no gain the score can't give).
++- [x] Tests first: 12 new (`RankedFixesTest`), 10 failed on the skeleton (empty list; tile 4 instead of 3 with the Ad ID fix counted twice); after: 363 tests, 0 failures. Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun`, `assembleDebug --rerun-tasks` pass (APK `965eb0cc…`).
++- [x] Pixel 8 (installed sha256 = APK; screens `docs/screens/biggest-wins/`): card Set a screen lock +11, Turn on a VPN +7, Disable Developer Options +5 (beats the due Location review on the tie); tile 8 = 7 Quick Wins + 1 due review; each row opens its detail with the same points; All actions → Actions. With Dev Options ignored: the Location review +5 joins the card, opens its review, tile 7; restored. Private DNS off → card VPN +13, Screen lock +11, Enable Private DNS +6, tile 9; fixed from the card → "Private DNS fixed · +6 pts · Score 48", card and tile back. Crash buffer empty; Private DNS, the accessibility timeout and the ignored Quick Win restored.
++- [x] S8: card fits (no cut titles, footer visible); Disable Advertising ID +5 opens Privamatic's Ad ID screen; tile 15 = 12 Quick Wins + 3 due reviews (the due Ad ID review isn't counted beside its Quick Win). Crash buffer empty.
+diff --git a/app/src/main/java/com/techtrest/privamatic/data/RankedFixes.kt b/app/src/main/java/com/techtrest/privamatic/data/RankedFixes.kt
+new file mode 100644
+index 0000000..9c27893
+--- /dev/null
++++ b/app/src/main/java/com/techtrest/privamatic/data/RankedFixes.kt
+@@ -0,0 +1,61 @@
++package com.techtrest.privamatic.data
++
++import com.techtrest.privamatic.data.model.ManualCheckState
++import com.techtrest.privamatic.data.model.ManualCheckType
++import com.techtrest.privamatic.data.model.PrivacyIssue
++import com.techtrest.privamatic.data.model.QuickWin
++import com.techtrest.privamatic.data.model.QuickWinType
++
++/** One thing the user can do for points: an Action (Quick Win) or a due manual review. */
++sealed interface RankedFix {
++    val points: Int
++
++    data class Action(val quickWin: QuickWin) : RankedFix {
++        override val points: Int get() = quickWin.impact
++    }
++
++    data class Review(val state: ManualCheckState, override val points: Int) : RankedFix
++}
++
++object RankedFixes {
++
++    /** How many fixes the Dashboard's Biggest wins card shows (spec 4.10). */
++    const val BIGGEST_WINS = 3
++
++    /**
++     * Every fix for points, biggest first (spec 4.10, Oliver's call 14): the active (not
++     * dismissed) Actions at their gain, plus each due manual review at its value. Reviews
++     * count [ManualCheckType.pointValue], straight from the enum. The Advertising ID review
++     * scores through the Advertising ID check instead, so it counts that check's deduction,
++     * and only when the Advertising ID Action isn't in the list already: both are one fix.
++     * Ties keep Actions before reviews (sortedByDescending is stable).
++     */
++    fun rankedFixes(
++        activeQuickWins: List<QuickWin>,
++        manualCheckStates: List<ManualCheckState>,
++        adIdIssue: PrivacyIssue?
++    ): List<RankedFix> {
++        val adIdActionShown = activeQuickWins.any { it.type == QuickWinType.DISABLE_ADVERTISING_ID }
++        val adIdPoints = adIdIssue?.takeIf { !it.isSecure && !it.isUnknown }?.pointDeduction ?: 0
++        val reviews = manualCheckStates
++            .filter { it.isOverdue }
++            .mapNotNull { state ->
++                val points = when (state.type) {
++                    ManualCheckType.ADVERTISING_ID_CHECK -> if (adIdActionShown) 0 else adIdPoints
++                    else -> state.type.pointValue
++                }
++                if (points > 0) RankedFix.Review(state, points) else null
++            }
++        val actions = activeQuickWins.filter { it.impact > 0 }.map { RankedFix.Action(it) }
++        return (actions + reviews).sortedByDescending { it.points }
++    }
++
++    /** The Dashboard's Actions tile: how many fixes [rankedFixes] lists. */
++    fun actionsCount(
++        activeQuickWins: List<QuickWin>,
++        manualCheckStates: List<ManualCheckState>,
++        adIdIssue: PrivacyIssue?
++    ): Int = rankedFixes(activeQuickWins, manualCheckStates, adIdIssue).size
++
++    fun biggestWins(ranked: List<RankedFix>): List<RankedFix> = ranked.take(BIGGEST_WINS)
++}
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/components/BiggestWinsCard.kt b/app/src/main/java/com/techtrest/privamatic/ui/components/BiggestWinsCard.kt
+new file mode 100644
+index 0000000..621d9d3
+--- /dev/null
++++ b/app/src/main/java/com/techtrest/privamatic/ui/components/BiggestWinsCard.kt
+@@ -0,0 +1,123 @@
++package com.techtrest.privamatic.ui.components
++
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.outlined.TipsAndUpdates
++import androidx.compose.material3.Card
++import androidx.compose.material3.CardDefaults
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.pluralStringResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.unit.dp
++import com.techtrest.privamatic.R
++import com.techtrest.privamatic.accentOnSurface
++import com.techtrest.privamatic.accentTextButtonColors
++import com.techtrest.privamatic.data.RankedFix
++
++/**
++ * Dashboard "Biggest wins" (spec 4.10): the first fixes of the ranked fix list, each
++ * tappable, and "All actions" for the rest. Same card style as WhatsNewCard. The caller
++ * shows it only when there is something to win.
++ */
++@Composable
++fun BiggestWinsCard(
++    wins: List<RankedFix>,
++    onFixSelected: (RankedFix) -> Unit,
++    onAllActions: () -> Unit,
++    modifier: Modifier = Modifier
++) {
++    val context = LocalContext.current
++    Card(
++        modifier = modifier.fillMaxWidth(),
++        shape = RoundedCornerShape(12.dp),
++        colors = CardDefaults.cardColors(
++            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
++        ),
++        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
++        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
++    ) {
++        Column(modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 4.dp)) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Icon(
++                    imageVector = Icons.Outlined.TipsAndUpdates,
++                    contentDescription = null,
++                    tint = MaterialTheme.accentOnSurface,
++                    modifier = Modifier.size(24.dp)
++                )
++                Spacer(modifier = Modifier.width(12.dp))
++                Text(
++                    text = stringResource(R.string.label_biggest_wins_title),
++                    style = MaterialTheme.typography.titleMedium,
++                    color = MaterialTheme.colorScheme.onSurface
++                )
++            }
++            Spacer(modifier = Modifier.height(4.dp))
++
++            wins.forEach { fix ->
++                val title = when (fix) {
++                    is RankedFix.Action -> fix.quickWin.displayTitle(context)
++                    is RankedFix.Review -> stringResource(fix.state.type.displayName)
++                }
++                val icon = when (fix) {
++                    is RankedFix.Action -> fix.quickWin.type.icon
++                    is RankedFix.Review -> fix.state.type.icon
++                }
++                Row(
++                    verticalAlignment = Alignment.CenterVertically,
++                    modifier = Modifier
++                        .fillMaxWidth()
++                        .heightIn(min = 48.dp)
++                        .clickable(role = Role.Button) { onFixSelected(fix) }
++                        .padding(end = 12.dp, top = 6.dp, bottom = 6.dp)
++                ) {
++                    Icon(
++                        imageVector = icon,
++                        contentDescription = null,
++                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
++                        modifier = Modifier.size(20.dp)
++                    )
++                    Spacer(modifier = Modifier.width(14.dp))
++                    Text(
++                        text = title,
++                        style = MaterialTheme.typography.bodyMedium,
++                        color = MaterialTheme.colorScheme.onSurface,
++                        modifier = Modifier.weight(1f)
++                    )
++                    Spacer(modifier = Modifier.width(8.dp))
++                    Text(
++                        text = pluralStringResource(R.plurals.plural_quick_win_points, fix.points, fix.points),
++                        style = MaterialTheme.typography.labelLarge,
++                        color = MaterialTheme.accentOnSurface
++                    )
++                }
++            }
++
++            TextButton(
++                onClick = onAllActions,
++                modifier = Modifier.align(Alignment.End),
++                colors = accentTextButtonColors()
++            ) {
++                Text(stringResource(R.string.label_biggest_wins_all_actions))
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/screens/DashboardScreen.kt b/app/src/main/java/com/techtrest/privamatic/ui/screens/DashboardScreen.kt
+index e4ab805..8e0de9a 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/screens/DashboardScreen.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/screens/DashboardScreen.kt
+@@ -34,16 +34,21 @@ import com.google.accompanist.swiperefresh.SwipeRefresh
+ import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
+ import com.techtrest.privamatic.BuildConfig
+ import com.techtrest.privamatic.R
++import com.techtrest.privamatic.data.RankedFix
++import com.techtrest.privamatic.data.RankedFixes
+ import com.techtrest.privamatic.data.WhatsNew
+ import com.techtrest.privamatic.data.WhatsNewPreferences
+ import com.techtrest.privamatic.data.maintenance.MaintenanceManager
+ import com.techtrest.privamatic.data.maintenance.filterDismissed
++import com.techtrest.privamatic.data.model.ManualCheckType
+ import com.techtrest.privamatic.data.model.PrivacyCategory
++import com.techtrest.privamatic.data.model.PrivacyCheck
+ import com.techtrest.privamatic.data.model.PrivacyScore
+ import com.techtrest.privamatic.data.model.QuickWin
+ import com.techtrest.privamatic.data.model.ScoreHistory
+ import com.techtrest.privamatic.data.model.getSecurityIssuesCount
+ import com.techtrest.privamatic.data.model.getTrackingIssuesCount
++import com.techtrest.privamatic.ui.components.BiggestWinsCard
+ import com.techtrest.privamatic.ui.components.DeviceInfoCard
+ import com.techtrest.privamatic.ui.components.ScoreCard
+ import com.techtrest.privamatic.ui.components.SummaryCard
+@@ -61,6 +66,8 @@ fun DashboardScreen(
+     onRefresh: () -> Unit = {},
+     isRefreshing: Boolean = false,
+     onNavigateToManualChecks: () -> Unit = {},
++    onQuickWinSelected: (QuickWin) -> Unit = {},
++    onManualCheckSelected: (ManualCheckType) -> Unit = {},
+     modifier: Modifier = Modifier
+ ) {
+     val context = LocalContext.current
+@@ -68,17 +75,18 @@ fun DashboardScreen(
+ 
+     // Manual checks state
+     val checkStates by maintenanceManager.getCheckStates().collectAsState(initial = emptyList())
+-    val overdueCount = remember(checkStates) { checkStates.count { it.isOverdue } }
+ 
+     // Quick Wins state — filtered by dismissals so Dashboard count matches Actions tab
+     val activeQuickWins = remember(allQuickWins, dismissedCheckNames) {
+         allQuickWins.filterDismissed(dismissedCheckNames)
+     }
+ 
+-    // Total actionable items (active Quick Wins + overdue Manual Checks)
+-    val totalActions = remember(activeQuickWins, overdueCount) {
+-        activeQuickWins.size + overdueCount
++    // The ranked fix list (spec 4.10): Biggest wins shows its top 3, the Actions tile counts it
++    val adIdIssue = privacyScore.issues.find { it.check == PrivacyCheck.ADVERTISING_ID }
++    val rankedFixes = remember(activeQuickWins, checkStates, adIdIssue) {
++        RankedFixes.rankedFixes(activeQuickWins, checkStates, adIdIssue)
+     }
++    val totalActions = rankedFixes.size
+ 
+     // What's new: once per update, until dismissed
+     val whatsNewPrefs = remember { WhatsNewPreferences(context) }
+@@ -123,6 +131,20 @@ fun DashboardScreen(
+             )
+         }
+ 
++        val biggestWins = RankedFixes.biggestWins(rankedFixes)
++        if (biggestWins.isNotEmpty()) {
++            BiggestWinsCard(
++                wins = biggestWins,
++                onFixSelected = { fix ->
++                    when (fix) {
++                        is RankedFix.Action -> onQuickWinSelected(fix.quickWin)
++                        is RankedFix.Review -> onManualCheckSelected(fix.state.type)
++                    }
++                },
++                onAllActions = { navigationState.selectTab(NavigationTab.ACTIONS) }
++            )
++        }
++
+         // 2. Summary Cards (no header)
+         Row(
+             modifier = Modifier.fillMaxWidth(),
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/screens/MainScreen.kt b/app/src/main/java/com/techtrest/privamatic/ui/screens/MainScreen.kt
+index 2503f01..604911f 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/screens/MainScreen.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/screens/MainScreen.kt
+@@ -403,6 +403,21 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
+                                     isRefreshing = isRefreshing && isPullRefresh,
+                                     onNavigateToManualChecks = {
+                                         navigationState.selectTab(NavigationTab.ACTIONS)
++                                    },
++                                    // Biggest wins rows open what the Actions tab opens for them
++                                    onQuickWinSelected = { quickWin ->
++                                        if (quickWin.type == QuickWinType.DISABLE_ADVERTISING_ID) {
++                                            showAdIdVerification = true
++                                        } else {
++                                            showQuickWinDetail = quickWin
++                                        }
++                                    },
++                                    onManualCheckSelected = { checkType ->
++                                        if (checkType == ManualCheckType.ADVERTISING_ID_CHECK) {
++                                            showAdIdVerification = true
++                                        } else {
++                                            showManualCheckDetail = checkType
++                                        }
+                                     }
+                                 )
+                                 1 -> ActionsScreen(
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index bf6c2bc..96fbfd9 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -974,6 +974,10 @@
+     <string name="label_whats_new_got_it">Got it</string>
+     <string name="label_whats_new_dismiss">Dismiss what\'s new</string>
+ 
++    <!-- BIGGEST WINS CARD (Dashboard, v1.6 run 9: first fixes of the ranked fix list) -->
++    <string name="label_biggest_wins_title">Biggest wins</string>
++    <string name="label_biggest_wins_all_actions">All actions</string>
++
+     <string name="label_widget_config_title">Widget appearance</string>
+     <string name="label_widget_show_background">Show background</string>
+     <string name="label_widget_no_background">No background</string>
+diff --git a/app/src/test/java/com/techtrest/privamatic/data/RankedFixesTest.kt b/app/src/test/java/com/techtrest/privamatic/data/RankedFixesTest.kt
+new file mode 100644
+index 0000000..7d0c107
+--- /dev/null
++++ b/app/src/test/java/com/techtrest/privamatic/data/RankedFixesTest.kt
+@@ -0,0 +1,159 @@
++package com.techtrest.privamatic.data
++
++import android.content.Context
++import com.techtrest.privamatic.data.maintenance.filterDismissed
++import com.techtrest.privamatic.data.model.ManualCheckState
++import com.techtrest.privamatic.data.model.ManualCheckType
++import com.techtrest.privamatic.data.model.PrivacyCheck
++import com.techtrest.privamatic.data.model.PrivacyIssue
++import com.techtrest.privamatic.data.model.QuickWin
++import com.techtrest.privamatic.data.model.QuickWinType
++import com.techtrest.privamatic.data.scanner.PrivacyScoreCalculator
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.mockito.Mockito.mock
++
++/**
++ * v1.6 run 9 (spec docs/decisions/v1.6-fix-to-result.md, 4.10): the ranked fix list behind the
++ * Dashboard's Biggest wins card and its Actions tile count. Active Actions plus due manual
++ * reviews at 5 pts, by points; ties: Actions before reviews. Biggest wins = first 3.
++ */
++class RankedFixesTest {
++
++    private val context: Context = mock(Context::class.java)
++
++    private fun fail(check: PrivacyCheck, points: Int? = null) =
++        PrivacyIssue(check, isSecure = false, currentStatus = "", customPointDeduction = points)
++
++    private fun pass(check: PrivacyCheck) = PrivacyIssue(check, isSecure = true, currentStatus = "")
++
++    /** The ranked Actions the detector produces for these issues, gains from the scan. */
++    private fun actions(vararg issues: PrivacyIssue): List<QuickWin> =
++        QuickWinsDetector.detectQuickWins(PrivacyScoreCalculator.calculateScore(issues.toList(), 15), context)
++
++    private fun review(type: ManualCheckType, due: Boolean) = ManualCheckState(
++        type = type,
++        lastCompletedTimestamp = if (due) 0L else 1L,
++        daysRemaining = if (due) 0 else 30,
++        fillPercentage = if (due) 1f else 0.5f,
++        isOverdue = due
++    )
++
++    private val allReviewsDone = ManualCheckType.entries.map { review(it, due = false) }
++
++    private fun ranked(
++        quickWins: List<QuickWin>,
++        reviews: List<ManualCheckState> = allReviewsDone,
++        adId: PrivacyIssue? = pass(PrivacyCheck.ADVERTISING_ID)
++    ) = RankedFixes.rankedFixes(quickWins, reviews, adId)
++
++    private fun List<RankedFix>.describe(): List<String> = map {
++        when (it) {
++            is RankedFix.Action -> "${it.quickWin.type.name}+${it.points}"
++            is RankedFix.Review -> "${it.state.type.name}+${it.points}"
++        }
++    }
++
++    @Test
++    fun `Actions come by points, highest first`() {
++        val list = ranked(actions(fail(PrivacyCheck.WIFI_SCANNING), fail(PrivacyCheck.SCREEN_LOCK), fail(PrivacyCheck.VPN_CONNECTION)))
++        assertEquals(listOf("SET_SCREEN_LOCK+11", "TURN_ON_VPN+7", "DISABLE_WIFI_SCANNING+2"), list.describe())
++    }
++
++    @Test
++    fun `due reviews count 5 pts and slot in by points`() {
++        val reviews = listOf(
++            review(ManualCheckType.LOCATION_ALWAYS_ON, due = true),
++            review(ManualCheckType.CAMERA_MIC_ACCESS, due = false),
++            review(ManualCheckType.UNUSED_APPS, due = true)
++        )
++        val list = ranked(actions(fail(PrivacyCheck.SCREEN_LOCK), fail(PrivacyCheck.WIFI_SCANNING)), reviews)
++        assertEquals(
++            listOf("SET_SCREEN_LOCK+11", "LOCATION_ALWAYS_ON+5", "UNUSED_APPS+5", "DISABLE_WIFI_SCANNING+2"),
++            list.describe()
++        )
++        assertEquals(ManualCheckType.LOCATION_ALWAYS_ON.pointValue, list[1].points)
++    }
++
++    @Test
++    fun `on a tie Actions come before reviews`() {
++        // Three notification listeners at 5 each would be 15; one listener is 5, same as a review
++        val list = ranked(
++            actions(fail(PrivacyCheck.NOTIFICATION_LISTENER, 5)),
++            listOf(review(ManualCheckType.CAMERA_MIC_ACCESS, due = true))
++        )
++        assertEquals(listOf("REVOKE_NOTIFICATION_LISTENERS+5", "CAMERA_MIC_ACCESS+5"), list.describe())
++    }
++
++    @Test
++    fun `a review that isn't due isn't a fix`() {
++        assertTrue(ranked(emptyList(), allReviewsDone).isEmpty())
++    }
++
++    @Test
++    fun `dismissed Actions are left out`() {
++        val all = actions(fail(PrivacyCheck.SCREEN_LOCK), fail(PrivacyCheck.VPN_CONNECTION))
++        val active = all.filterDismissed(setOf(PrivacyCheck.SCREEN_LOCK.name))
++        assertEquals(listOf("TURN_ON_VPN+7"), ranked(active).describe())
++    }
++
++    @Test
++    fun `the Ad ID review isn't counted twice beside the Ad ID Action`() {
++        val adId = fail(PrivacyCheck.ADVERTISING_ID)
++        val list = ranked(
++            actions(adId),
++            listOf(review(ManualCheckType.ADVERTISING_ID_CHECK, due = true)),
++            adId
++        )
++        assertEquals(listOf("DISABLE_ADVERTISING_ID+5"), list.describe())
++    }
++
++    @Test
++    fun `without its Action the due Ad ID review counts what the Ad ID check deducts`() {
++        val adId = fail(PrivacyCheck.ADVERTISING_ID)
++        val list = ranked(emptyList(), listOf(review(ManualCheckType.ADVERTISING_ID_CHECK, due = true)), adId)
++        assertEquals(listOf("ADVERTISING_ID_CHECK+5"), list.describe())
++    }
++
++    @Test
++    fun `the Ad ID review is worth nothing while the Ad ID check passes`() {
++        val list = ranked(emptyList(), listOf(review(ManualCheckType.ADVERTISING_ID_CHECK, due = true)), pass(PrivacyCheck.ADVERTISING_ID))
++        assertTrue(list.isEmpty())
++    }
++
++    @Test
++    fun `Biggest wins are the first three`() {
++        val list = ranked(
++            actions(
++                fail(PrivacyCheck.SCREEN_LOCK), fail(PrivacyCheck.VPN_CONNECTION),
++                fail(PrivacyCheck.PRIVATE_DNS), fail(PrivacyCheck.WIFI_SCANNING)
++            )
++        )
++        assertEquals(4, list.size)
++        assertEquals(list.take(3), RankedFixes.biggestWins(list))
++    }
++
++    @Test
++    fun `fewer than three, or none`() {
++        val one = ranked(actions(fail(PrivacyCheck.WIFI_SCANNING)))
++        assertEquals(1, RankedFixes.biggestWins(one).size)
++        assertTrue(RankedFixes.biggestWins(ranked(emptyList())).isEmpty())
++    }
++
++    @Test
++    fun `the Actions tile counts the same list`() {
++        val reviews = listOf(review(ManualCheckType.UNUSED_APPS, due = true), review(ManualCheckType.ADVERTISING_ID_CHECK, due = true))
++        val adId = fail(PrivacyCheck.ADVERTISING_ID)
++        val quickWins = actions(fail(PrivacyCheck.SCREEN_LOCK), adId)
++        // Ad ID Action and its review are one fix: 2 Actions + 1 review
++        assertEquals(3, RankedFixes.actionsCount(quickWins, reviews, adId))
++        assertEquals(ranked(quickWins, reviews, adId).size, RankedFixes.actionsCount(quickWins, reviews, adId))
++    }
++
++    @Test
++    fun `points are never typed, an Action's points are its gain`() {
++        val list = ranked(actions(fail(PrivacyCheck.NOTIFICATION_LISTENER, 15)))
++        assertEquals(15, list.single().points)
++    }
++}
+diff --git a/docs/state-archive/2026-11.md b/docs/state-archive/2026-11.md
+index b0d72a9..86e05e0 100644
+--- a/docs/state-archive/2026-11.md
++++ b/docs/state-archive/2026-11.md
+@@ -389,3 +389,9 @@ Newest first. Moved unedited from `STATE.md`.
+   - [x] Code reading 2026-11-22 (hypothesis, not evidence): this branch doesn't touch the widget alarm. Its only change to the widget provider is a `recordScan` call inside the scan; `schedulePeriodicUpdates` is still called only from `onEnabled`, `BootReceiver` and `rearmPeriodicUpdatesIfPlaced` (when the alarm's PendingIntent is gone), all as on `master`. So a push-back on each start would need `BootReceiver` running or `isAlarmPending` returning false, on `master` too.
+   - [x] Pixel 8, 2026-11-22: **not this branch's**. Cause: after a force-stop, every later app start (even after `am kill`, `stopped=false`) gets `BOOT_COMPLETED`, and `BootReceiver` re-arms the widget alarm unconditionally (`schedulePeriodicUpdates`), ~6 h from that start. Branch build after last night's force-stop: 2 of 2 starts replaced it. `master` build straight after `install -r`: 2 of 2 starts left it alone, no `BootReceiver` line. `master` after force-stop + one start: 2 of 2 starts replaced it, `BootReceiver` logged each time. So `install -r` ends it, a force-stop starts it. Fix idea (not done): let `BootReceiver` use `rearmPeriodicUpdatesIfPlaced` too. Why Android keeps sending `BOOT_COMPLETED` is not known.
+   - [x] Fixed 2026-11-22: `BootReceiver` re-arms only via `rearmPeriodicUpdatesIfPlaced` (alarm missing) and refreshes only when it re-armed. Pixel 8 gate passed (run below).
++
++## Done items moved from Next on 2026-12-06
++
++- [x] [S] (25 Nov, c07–c13) Run 2+3: on long Quick Win pages the result snackbar covers Check again (below the fold) for up to 10 s; fix in the review round, e.g. keep Check again in view after a result or lift the snackbar above it (Oliver, 24 Nov)
++- [x] [S] (24 Nov, b18) Run 2+3 copy: when the uninstall Quick Win's trailing rescan sentence goes, make its steps consistent: step 2 "Tap 'Uninstall'" quoted like step 1, no full stops on the steps (Oliver, 23 Nov).
++- [x] [S] (done 27 Nov, Oliver) Install the proposed device-verify rules: copy `scripts/device-verify.md.proposed` over `.claude/agents/device-verify.md` (the sandbox keeps `.claude/agents` read-only; Oliver). Then the two ROADMAP device-verify items tick.

@@ -2,30 +2,37 @@
 
 - Format: 3
 - Project: Privamatic
-- Run: 24
-- Branch: feat/private-dns-partial
-- Commit: caa07c3
-- Time: 2026-12-06T13:47:20+01:00
-- Deviations: 1 (the words are in status.json, not in this public file)
+- Run: 25
+- Branch: feat/biggest-wins
+- Commit: 1078406
+- Time: 2026-12-06T18:58:56+01:00
+- Deviations: 3 (the words are in status.json, not in this public file)
 
 ## Where we are
-Run 5 (feat/private-dns-partial) is complete for review round 1: Private DNS on Automatic or unset costs 3 of 6; an unset mode uses the phone's default mode when it sets one; when both are unset the row now reads "Not set on this phone. Android's default is Automatic; some phones show this as Off." (Oliver, 6 Dec: no manufacturer rule). 378 unit tests pass; the new text is not yet seen on a phone.
-The device-verify rules are merged into master and pushed. Runs 6 (feat/settings-deep-links) and 9 (feat/biggest-wins) also wait for their Cursor round 1. feat/private-dns-partial is checked out for Cursor.
-Found: STATE.md is over 150 lines; older runs move to the archive once runs 5, 6 and 9 are merged.
+Cursor's round 1 findings (no High) are fixed on all three v1.6 branches, each with its findings file and a resolution line per finding (no round 2, Oliver's decision):
+- feat/private-dns-partial: an empty Private DNS setting counts as unset; an unreadable default mode counts as unset, so −3 and the VPN rule still apply; two status texts moved into strings.xml; a partial result costs half the points by itself.
+- feat/settings-deep-links: Enable Private DNS opens the highlighted Private DNS page; the Advertising ID button always ends on a public page (privacy page, then Settings); Camera & Mic keeps the privacy page as a fallback on Android 13+; a malformed page name is skipped.
+- feat/biggest-wins: the Dashboard uses the main screen's review list, so returning from Details can't show a wrong card; an Ad ID fix with no gain no longer hides the Ad ID review; card spacing on the Material scale with row titles aligned to the heading; an unused helper removed.
+Your three merges into master will go through without conflicts: both branches wrote HANDOFF.md, so the two earlier branches are already merged into feat/biggest-wins with that conflict resolved. The combined code passes all 428 unit tests and builds.
+Nothing new was checked on a phone in this part. The phone check runs on the consolidation build after your merges.
+Found: the main screen asks for the review list again on each redraw (old code, harmless, no visible effect). Not changed.
 
 ## Blocked on you
-- Run external review round 1 of feat/private-dns-partial in Cursor.
-- Run external review round 1 of feat/settings-deep-links in Cursor.
-- Run external review round 1 of feat/biggest-wins in Cursor.
+- In your terminal, in the Privamatic folder, run:
+  git switch master
+  git merge --no-ff feat/private-dns-partial
+  git merge --no-ff feat/settings-deep-links
+  git merge --no-ff feat/biggest-wins
+  Stay on master, then tell the session "merged".
 
 ## Red flags
 None
 
 ## Pending decisions
-None
+None. Oliver's calls taken with the conservative default: Biggest wins row padding 4 dp (not 8), to keep the card compact on the S8.
 
 ## Next step for chat
-Cursor review round 1 of runs 5, 6 and 9; then fix what holds and merge.
+None: after "merged" the session builds the consolidation branch, phone-checks it on the Pixel 8 and S8, and merges it.
 
 ## Unapplied ROADMAP UPDATE blocks
 None

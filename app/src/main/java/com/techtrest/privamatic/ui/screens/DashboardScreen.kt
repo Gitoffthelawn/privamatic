@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.TipsAndUpdates
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,16 +33,21 @@ import com.google.accompanist.swiperefresh.SwipeRefresh
 import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
 import com.techtrest.privamatic.BuildConfig
 import com.techtrest.privamatic.R
+import com.techtrest.privamatic.data.RankedFix
+import com.techtrest.privamatic.data.RankedFixes
 import com.techtrest.privamatic.data.WhatsNew
 import com.techtrest.privamatic.data.WhatsNewPreferences
-import com.techtrest.privamatic.data.maintenance.MaintenanceManager
 import com.techtrest.privamatic.data.maintenance.filterDismissed
+import com.techtrest.privamatic.data.model.ManualCheckState
+import com.techtrest.privamatic.data.model.ManualCheckType
 import com.techtrest.privamatic.data.model.PrivacyCategory
+import com.techtrest.privamatic.data.model.PrivacyCheck
 import com.techtrest.privamatic.data.model.PrivacyScore
 import com.techtrest.privamatic.data.model.QuickWin
 import com.techtrest.privamatic.data.model.ScoreHistory
 import com.techtrest.privamatic.data.model.getSecurityIssuesCount
 import com.techtrest.privamatic.data.model.getTrackingIssuesCount
+import com.techtrest.privamatic.ui.components.BiggestWinsCard
 import com.techtrest.privamatic.ui.components.DeviceInfoCard
 import com.techtrest.privamatic.ui.components.ScoreCard
 import com.techtrest.privamatic.ui.components.SummaryCard
@@ -57,28 +61,28 @@ fun DashboardScreen(
     scoreHistory: ScoreHistory?,
     navigationState: AppNavigationState,
     allQuickWins: List<QuickWin>,
+    /** MainScreen's review states, like ActionsScreen's: they survive the pager disposing this page. */
+    checkStates: List<ManualCheckState>,
     dismissedCheckNames: Set<String>,
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false,
     onNavigateToManualChecks: () -> Unit = {},
+    onQuickWinSelected: (QuickWin) -> Unit = {},
+    onManualCheckSelected: (ManualCheckType) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val maintenanceManager = remember { MaintenanceManager(context) }
-
-    // Manual checks state
-    val checkStates by maintenanceManager.getCheckStates().collectAsState(initial = emptyList())
-    val overdueCount = remember(checkStates) { checkStates.count { it.isOverdue } }
-
     // Quick Wins state — filtered by dismissals so Dashboard count matches Actions tab
     val activeQuickWins = remember(allQuickWins, dismissedCheckNames) {
         allQuickWins.filterDismissed(dismissedCheckNames)
     }
 
-    // Total actionable items (active Quick Wins + overdue Manual Checks)
-    val totalActions = remember(activeQuickWins, overdueCount) {
-        activeQuickWins.size + overdueCount
+    // The ranked fix list (spec 4.10): Biggest wins shows its top 3, the Actions tile counts it
+    val adIdIssue = privacyScore.issues.find { it.check == PrivacyCheck.ADVERTISING_ID }
+    val rankedFixes = remember(activeQuickWins, checkStates, adIdIssue) {
+        RankedFixes.rankedFixes(activeQuickWins, checkStates, adIdIssue)
     }
+    val totalActions = rankedFixes.size
 
     // What's new: once per update, until dismissed
     val whatsNewPrefs = remember { WhatsNewPreferences(context) }
@@ -120,6 +124,20 @@ fun DashboardScreen(
                     whatsNewPrefs.markSeen(BuildConfig.VERSION_CODE)
                     showWhatsNew = false
                 }
+            )
+        }
+
+        val biggestWins = RankedFixes.biggestWins(rankedFixes)
+        if (biggestWins.isNotEmpty()) {
+            BiggestWinsCard(
+                wins = biggestWins,
+                onFixSelected = { fix ->
+                    when (fix) {
+                        is RankedFix.Action -> onQuickWinSelected(fix.quickWin)
+                        is RankedFix.Review -> onManualCheckSelected(fix.state.type)
+                    }
+                },
+                onAllActions = { navigationState.selectTab(NavigationTab.ACTIONS) }
             )
         }
 
