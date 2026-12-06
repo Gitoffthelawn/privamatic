@@ -148,7 +148,12 @@ class NetworkSecurityChecker(private val context: Context) {
                 isSecure = false,
                 isPartial = true,
                 customPointDeduction = PrivacyCheck.PRIVATE_DNS.partialDeduction,
-                currentStatus = context.getString(R.string.status_private_dns_automatic),
+                // Both keys unset: the phone doesn't state its mode, and some (Samsung) show Off
+                currentStatus = if (privateDnsMode == null) {
+                    context.getString(R.string.status_private_dns_unset)
+                } else {
+                    context.getString(R.string.status_private_dns_automatic)
+                },
                 technicalDetails = if (privateDnsMode == null) {
                     "private_dns_mode not set: Android's default, Automatic (opportunistic)"
                 } else {

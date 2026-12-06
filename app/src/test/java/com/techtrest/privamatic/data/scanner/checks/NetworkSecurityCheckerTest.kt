@@ -41,6 +41,7 @@ class NetworkSecurityCheckerTest {
         `when`(it.getString(R.string.status_private_dns_unknown)).thenReturn(DNS_UNKNOWN)
         `when`(it.getString(R.string.status_private_dns_automatic)).thenReturn("Automatic")
         `when`(it.getString(R.string.status_private_dns_off)).thenReturn("Off")
+        `when`(it.getString(R.string.status_private_dns_unset)).thenReturn("Not set")
         `when`(it.getString(R.string.status_private_dns_no_provider)).thenReturn("No provider")
         `when`(it.getString(R.string.fmt_status_private_dns_provider_set, "dns.quad9.net")).thenReturn("Provider set")
         `when`(it.getString(R.string.status_ad_id_not_verified)).thenReturn(AD_ID_NOT_VERIFIED)

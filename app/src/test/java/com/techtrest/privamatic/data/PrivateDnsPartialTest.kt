@@ -31,6 +31,7 @@ class PrivateDnsPartialTest {
         const val PROVIDER_SET = "Provider set: dns.quad9.net"
         const val NO_PROVIDER = "Hostname mode with no provider"
         const val AUTOMATIC = "Automatic: encrypted only on networks that support it"
+        const val UNSET = "Not set on this phone. Android's default is Automatic; some phones show this as Off."
         const val OFF = "Off"
         const val UNKNOWN = "Cannot detect — verify Private DNS in Settings"
     }
@@ -40,6 +41,7 @@ class PrivateDnsPartialTest {
         `when`(it.getString(R.string.status_private_dns_no_provider)).thenReturn(NO_PROVIDER)
         `when`(it.getString(R.string.status_private_dns_automatic)).thenReturn(AUTOMATIC)
         `when`(it.getString(R.string.status_private_dns_off)).thenReturn(OFF)
+        `when`(it.getString(R.string.status_private_dns_unset)).thenReturn(UNSET)
         `when`(it.getString(R.string.status_private_dns_unknown)).thenReturn(UNKNOWN)
     }
 
@@ -86,7 +88,7 @@ class PrivateDnsPartialTest {
         assertFalse(issue.isSecure)
         assertTrue(issue.isPartial)
         assertEquals(3, issue.pointDeduction)
-        assertEquals(AUTOMATIC, issue.currentStatus)
+        assertEquals("says the phone doesn't state its mode (Oliver, 6 Dec)", UNSET, issue.currentStatus)
     }
 
     @Test
@@ -135,7 +137,18 @@ class PrivateDnsPartialTest {
         val issue = unsetWithDefault(null)
         assertTrue(issue.isPartial)
         assertEquals(3, issue.pointDeduction)
-        assertEquals(AUTOMATIC, issue.currentStatus)
+        assertEquals(UNSET, issue.currentStatus)
+    }
+
+    @Test
+    fun `only both unset gets the not-set text`() {
+        val others = listOf(
+            mode("opportunistic"), mode("off"), mode("hostname", "dns.quad9.net"), mode("hostname", ""),
+            unsetWithDefault("opportunistic"), unsetWithDefault("off")
+        )
+        for (issue in others) assertFalse(issue.technicalDetails, issue.currentStatus == UNSET)
+        assertEquals(AUTOMATIC, unsetWithDefault("opportunistic").currentStatus)
+        assertEquals(OFF, unsetWithDefault("off").currentStatus)
     }
 
     @Test

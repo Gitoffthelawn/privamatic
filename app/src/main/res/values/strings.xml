@@ -139,6 +139,7 @@
     <string name="fmt_status_private_dns_provider_set">Provider set: %1$s</string>
     <string name="status_private_dns_no_provider">Hostname mode with no provider</string>
     <string name="status_private_dns_automatic">Automatic: encrypted only on networks that support it</string>
+    <string name="status_private_dns_unset">Not set on this phone. Android\'s default is Automatic; some phones show this as Off.</string>
     <string name="status_private_dns_off">Off</string>
     <string name="status_usb_debugging_unknown">Cannot detect — verify in Settings > System > Developer options</string>
     <string name="status_developer_options_unknown">Cannot detect — verify in Settings > System > Developer options</string>
