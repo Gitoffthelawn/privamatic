@@ -472,4 +472,11 @@ enum class PrivacyCheck(
         val total = count * pointDeduction
         return maxDeduction?.let { minOf(total, it) } ?: total
     }
+
+    /**
+     * What a half-way setting costs: half of [pointDeduction] (Private DNS on Automatic,
+     * 6 / 2 = 3; Oliver, 23 Nov). Derived, so the enum stays the only points table.
+     */
+    val partialDeduction: Int
+        get() = pointDeduction / 2
 }

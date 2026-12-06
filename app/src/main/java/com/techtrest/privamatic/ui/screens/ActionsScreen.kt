@@ -366,6 +366,7 @@ private fun QuickWinCompactTile(
         QuickWinType.DISABLE_WIFI_SCANNING -> stringResource(R.string.quick_win_disable_wifi_scanning_short)
         QuickWinType.DISABLE_ADVERTISING_ID -> stringResource(R.string.quick_win_disable_advertising_id_short)
         QuickWinType.ENABLE_PRIVATE_DNS -> stringResource(R.string.quick_win_enable_private_dns_short)
+        QuickWinType.SET_PRIVATE_DNS_PROVIDER -> stringResource(R.string.quick_win_set_private_dns_provider_short)
         QuickWinType.DISABLE_DEVELOPER_OPTIONS -> stringResource(R.string.quick_win_disable_developer_options_short)
         QuickWinType.REPLACE_BROWSER -> quickWin.currentAppName ?: stringResource(R.string.quick_win_replace_browser_short)
         QuickWinType.REPLACE_KEYBOARD -> quickWin.currentAppName ?: stringResource(R.string.quick_win_replace_keyboard_short)

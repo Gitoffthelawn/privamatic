@@ -39,6 +39,11 @@ class NetworkSecurityCheckerTest {
     private fun context(): Context = mock(Context::class.java).also {
         `when`(it.getString(R.string.status_vpn_unknown)).thenReturn(VPN_UNKNOWN)
         `when`(it.getString(R.string.status_private_dns_unknown)).thenReturn(DNS_UNKNOWN)
+        `when`(it.getString(R.string.status_private_dns_automatic)).thenReturn("Automatic")
+        `when`(it.getString(R.string.status_private_dns_off)).thenReturn("Off")
+        `when`(it.getString(R.string.status_private_dns_unset)).thenReturn("Not set")
+        `when`(it.getString(R.string.status_private_dns_no_provider)).thenReturn("No provider")
+        `when`(it.getString(R.string.fmt_status_private_dns_provider_set, "dns.quad9.net")).thenReturn("Provider set")
         `when`(it.getString(R.string.status_ad_id_not_verified)).thenReturn(AD_ID_NOT_VERIFIED)
         `when`(it.getString(R.string.status_ad_id_not_applicable)).thenReturn(AD_ID_NOT_APPLICABLE)
         `when`(it.getString(R.string.status_ad_id_not_applicable_microg)).thenReturn(AD_ID_MICROG)
@@ -83,10 +88,11 @@ class NetworkSecurityCheckerTest {
     }
 
     @Test
-    fun `Private DNS known modes are unchanged`() {
+    fun `Private DNS known modes are never unknown`() {
+        // Full table, including Automatic's partial 3 (v1.6 run 5): PrivateDnsPartialTest
         val checker = NetworkSecurityChecker(context())
-        assertTrue(checker.privateDnsIssueForMode(null, null).isSecure)
-        assertTrue(checker.privateDnsIssueForMode("opportunistic", null).isSecure)
+        assertFalse(checker.privateDnsIssueForMode(null, null).isUnknown)
+        assertFalse(checker.privateDnsIssueForMode("opportunistic", null).isUnknown)
         assertTrue(checker.privateDnsIssueForMode("hostname", "dns.quad9.net").isSecure)
         val off = checker.privateDnsIssueForMode("off", null)
         assertFalse(off.isSecure)

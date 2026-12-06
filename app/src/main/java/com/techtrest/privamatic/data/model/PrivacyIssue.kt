@@ -19,10 +19,22 @@ data class PrivacyIssue(
      */
     val isUnknown: Boolean = false,
     /** The detected app's display name, for checks that report one (default apps). */
-    val appName: String? = null
+    val appName: String? = null,
+    /**
+     * Half-way setting that costs [PrivacyCheck.partialDeduction] (Private DNS on Automatic,
+     * spec 4.3). A partial issue is isSecure = false: it shows as a failing row and counts
+     * as an issue, but the tips for a missing setting don't apply to it.
+     */
+    val isPartial: Boolean = false
 ) {
+    /** A partial issue costs [PrivacyCheck.partialDeduction] unless a custom value is given (review round 1, L2). */
     val pointDeduction: Int
-        get() = if (isSecure) 0 else (customPointDeduction ?: check.pointDeduction)
+        get() = when {
+            isSecure -> 0
+            customPointDeduction != null -> customPointDeduction
+            isPartial -> check.partialDeduction
+            else -> check.pointDeduction
+        }
 
     @get:StringRes
     val recommendation: Int
