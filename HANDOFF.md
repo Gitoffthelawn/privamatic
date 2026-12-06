@@ -2,37 +2,32 @@
 
 - Format: 3
 - Project: Privamatic
-- Run: 22
-- Branch: feat/fix-list
-- Commit: 7878203
-- Time: 2026-11-29T18:21:25+01:00
-- Deviations: 3 (the words are in status.json, not in this public file)
+- Run: 24
+- Branch: feat/private-dns-partial
+- Commit: 2bb7902
+- Time: 2026-12-06T13:35:46+01:00
+- Deviations: 2 (the words are in status.json, not in this public file)
 
 ## Where we are
-v1.6 run 4 (`feat/fix-list`, the ranked fix list) passed its Pixel 8 checks and is merged into master on this computer. Master is not pushed yet.
-On the Pixel 8 (fresh debug build):
-- The VPN tile shows +13 while Private DNS is off and says it includes Private DNS (+6); Private DNS keeps its own +6 tile.
-- Trusting notification-access apps one at a time lowers the tile: +15, +10, +5, then gone once only trusted apps are left. Google apps can't be trusted, by design.
-- Location access shows the right app count and points, and opens the location permissions page.
-- The Developer options tile includes USB debugging's points, and its page opens. Nothing was switched off.
-- The Chrome row shows the new text, −1 pt, no button.
-On the S8, "Check for updates" opens About phone with no "closest page" message. On the Pixel 8 the patch is current, so that button doesn't show there.
-Not checked on a phone: the Fingerprint tile's enrolment page. The tile only appears once a screen lock is set, and the Pixel 8 has none. Kept as an open item (your call: merge without it).
-Found: with one app, the Location access text reads "…all the time: 1. Set each one…", which looks like step 1 of a list. Noted for a copy batch.
-Gate: 351 unit tests, 0 failures; the debug build passes.
-Both phones are on their home screens with the new debug build. Every setting changed for the checks is back as it was.
+The device-verify agent file Oliver copied is committed on chore/install-device-verify-rules-dec (off master, proposal deleted, STATE item ticked), waiting for Oliver to merge and push.
+Run 5 (feat/private-dns-partial) now also reads the phone's default Private DNS mode when the mode is unset: default Off costs 6, default Automatic 3, both unset stays Automatic (3). 377 unit tests pass; build checked on the S8 by checksum.
+On the S8 both settings are unset, so the app still shows Automatic (−3) while Samsung's own page shows Off. The review files for round 1 include the change. feat/private-dns-partial is checked out for Cursor.
+Found: STATE.md is at 163 lines; older runs move to the archive once runs 5, 6 and 9 are merged (moving them now would collide between the branches).
 
 ## Blocked on you
-None
+- Install the agent file on master: merge chore/install-device-verify-rules-dec and push (commands in the report).
+- Run external review round 1 of feat/private-dns-partial in Cursor.
+- Run external review round 1 of feat/settings-deep-links in Cursor.
+- Run external review round 1 of feat/biggest-wins in Cursor.
 
 ## Red flags
 None
 
 ## Pending decisions
-- Closed (27 Nov): Private DNS keeps its own tile at its own points next to the VPN tile's combined gain. No change.
+Samsung S8: both Private DNS settings are unset, Samsung shows Off, the app scores Automatic (−3). Keep that, or add a Samsung-only rule (unset counts as Off on Samsung phones)?
 
 ## Next step for chat
-Start v1.6 run 5 (Private DNS partial).
+Decide the Samsung unset case; then Cursor reviews round 1 of runs 5, 6 and 9, and merges.
 
 ## Unapplied ROADMAP UPDATE blocks
 None
