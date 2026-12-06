@@ -124,7 +124,7 @@ class GoogleServicesChecker(private val context: Context) {
                 isSecure = true,
                 isUnknown = true,
                 customPointDeduction = 0,
-                currentStatus = "Cannot detect — verify in Settings > Security > Find Hub"
+                currentStatus = context.getString(R.string.status_find_my_device_unknown)
             )
         }
 

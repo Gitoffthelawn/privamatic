@@ -47,7 +47,16 @@ enum class ManualCheckType(
         periodDays = 180,
         pointValue = 5,
         description = R.string.manual_check_advertising_id_check_description
-    )
+    );
+
+    /** The settings page the review's Open Settings button opens (spec 4.7 and section 5). */
+    val settingsActionType: ActionType
+        get() = when (this) {
+            LOCATION_ALWAYS_ON -> ActionType.LOCATION_PERMISSIONS
+            CAMERA_MIC_ACCESS -> ActionType.PRIVACY_CONTROLS
+            UNUSED_APPS -> ActionType.UNUSED_APPS
+            ADVERTISING_ID_CHECK -> ActionType.AD_ID_SETTINGS
+        }
 }
 
 /**
