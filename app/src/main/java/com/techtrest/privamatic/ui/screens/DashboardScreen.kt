@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.TipsAndUpdates
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +37,8 @@ import com.techtrest.privamatic.data.RankedFix
 import com.techtrest.privamatic.data.RankedFixes
 import com.techtrest.privamatic.data.WhatsNew
 import com.techtrest.privamatic.data.WhatsNewPreferences
-import com.techtrest.privamatic.data.maintenance.MaintenanceManager
 import com.techtrest.privamatic.data.maintenance.filterDismissed
+import com.techtrest.privamatic.data.model.ManualCheckState
 import com.techtrest.privamatic.data.model.ManualCheckType
 import com.techtrest.privamatic.data.model.PrivacyCategory
 import com.techtrest.privamatic.data.model.PrivacyCheck
@@ -62,6 +61,8 @@ fun DashboardScreen(
     scoreHistory: ScoreHistory?,
     navigationState: AppNavigationState,
     allQuickWins: List<QuickWin>,
+    /** MainScreen's review states, like ActionsScreen's: they survive the pager disposing this page. */
+    checkStates: List<ManualCheckState>,
     dismissedCheckNames: Set<String>,
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false,
@@ -71,11 +72,6 @@ fun DashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val maintenanceManager = remember { MaintenanceManager(context) }
-
-    // Manual checks state
-    val checkStates by maintenanceManager.getCheckStates().collectAsState(initial = emptyList())
-
     // Quick Wins state — filtered by dismissals so Dashboard count matches Actions tab
     val activeQuickWins = remember(allQuickWins, dismissedCheckNames) {
         allQuickWins.filterDismissed(dismissedCheckNames)

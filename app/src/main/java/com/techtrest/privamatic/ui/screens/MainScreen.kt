@@ -395,6 +395,7 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
                                     scoreHistory = scoreHistory,
                                     navigationState = navigationState,
                                     allQuickWins = filteredQuickWins,
+                                    checkStates = checkStates,
                                     dismissedCheckNames = dismissedCheckNames,
                                     onRefresh = {
                                         isPullRefresh = true

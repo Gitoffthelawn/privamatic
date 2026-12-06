@@ -35,7 +35,9 @@ object RankedFixes {
         manualCheckStates: List<ManualCheckState>,
         adIdIssue: PrivacyIssue?
     ): List<RankedFix> {
-        val adIdActionShown = activeQuickWins.any { it.type == QuickWinType.DISABLE_ADVERTISING_ID }
+        val actions = activeQuickWins.filter { it.impact > 0 }.map { RankedFix.Action(it) }
+        // From the listed Actions, so one with no gain doesn't hide the review (review round 1, L1)
+        val adIdActionShown = actions.any { it.quickWin.type == QuickWinType.DISABLE_ADVERTISING_ID }
         val adIdPoints = adIdIssue?.takeIf { !it.isSecure && !it.isUnknown }?.pointDeduction ?: 0
         val reviews = manualCheckStates
             .filter { it.isOverdue }
@@ -46,16 +48,8 @@ object RankedFixes {
                 }
                 if (points > 0) RankedFix.Review(state, points) else null
             }
-        val actions = activeQuickWins.filter { it.impact > 0 }.map { RankedFix.Action(it) }
         return (actions + reviews).sortedByDescending { it.points }
     }
-
-    /** The Dashboard's Actions tile: how many fixes [rankedFixes] lists. */
-    fun actionsCount(
-        activeQuickWins: List<QuickWin>,
-        manualCheckStates: List<ManualCheckState>,
-        adIdIssue: PrivacyIssue?
-    ): Int = rankedFixes(activeQuickWins, manualCheckStates, adIdIssue).size
 
     fun biggestWins(ranked: List<RankedFix>): List<RankedFix> = ranked.take(BIGGEST_WINS)
 }

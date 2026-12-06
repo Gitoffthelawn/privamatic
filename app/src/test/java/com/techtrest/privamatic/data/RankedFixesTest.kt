@@ -142,13 +142,11 @@ class RankedFixesTest {
     }
 
     @Test
-    fun `the Actions tile counts the same list`() {
-        val reviews = listOf(review(ManualCheckType.UNUSED_APPS, due = true), review(ManualCheckType.ADVERTISING_ID_CHECK, due = true))
+    fun `an Ad ID Action with no gain doesn't hide the due Ad ID review (review L1)`() {
         val adId = fail(PrivacyCheck.ADVERTISING_ID)
-        val quickWins = actions(fail(PrivacyCheck.SCREEN_LOCK), adId)
-        // Ad ID Action and its review are one fix: 2 Actions + 1 review
-        assertEquals(3, RankedFixes.actionsCount(quickWins, reviews, adId))
-        assertEquals(ranked(quickWins, reviews, adId).size, RankedFixes.actionsCount(quickWins, reviews, adId))
+        val noGain = QuickWin(type = QuickWinType.DISABLE_ADVERTISING_ID, relatedIssue = null)
+        val list = ranked(listOf(noGain), listOf(review(ManualCheckType.ADVERTISING_ID_CHECK, due = true)), adId)
+        assertEquals(listOf("ADVERTISING_ID_CHECK+5"), list.describe())
     }
 
     @Test

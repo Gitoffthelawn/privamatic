@@ -87,7 +87,7 @@ fun BiggestWinsCard(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clickable(role = Role.Button) { onFixSelected(fix) }
-                        .padding(end = 12.dp, top = 6.dp, bottom = 6.dp)
+                        .padding(end = 12.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     Icon(
                         imageVector = icon,
@@ -95,7 +95,8 @@ fun BiggestWinsCard(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(14.dp))
+                    // 20 + 16 = the heading's 24 + 12: row titles line up with the heading
+                    Spacer(modifier = Modifier.width(16.dp))
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodyMedium,
