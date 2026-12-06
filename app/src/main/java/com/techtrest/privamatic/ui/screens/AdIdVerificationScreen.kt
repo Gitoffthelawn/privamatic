@@ -1,9 +1,6 @@
 package com.techtrest.privamatic.ui.screens
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.techtrest.privamatic.R
 import com.techtrest.privamatic.accentOutlinedButtonColors
+import com.techtrest.privamatic.data.model.ActionType
 import com.techtrest.privamatic.data.scanner.checks.NetworkSecurityChecker
+import com.techtrest.privamatic.ui.utils.IntentHelper
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -415,28 +414,12 @@ private fun saveVerification(context: Context) {
         .apply()
 }
 
+/**
+ * Opens Play services' Ads page through the shared settings chain (spec section 5, Advertising
+ * ID row): both explicit Play services pages, then this Android version's privacy page. The
+ * chain moves on at ActivityNotFoundException and SecurityException, so a Play services update
+ * that stops exporting a page can't crash this tap. No rescan on return: the user confirms here.
+ */
 private fun launchAdSettings(context: Context) {
-    val intentsToTry = listOf(
-        // Direct GMS Ads Identity settings (works on GrapheneOS with sandboxed GMS)
-        Intent().setClassName(
-            "com.google.android.gms",
-            "com.google.android.gms.adsidentity.settings.AdsIdentitySettingsActivity"
-        ),
-        // Fallback: older GMS ads settings activity
-        Intent().setClassName(
-            "com.google.android.gms",
-            "com.google.android.gms.adid.settings.AdsSettingsActivity"
-        ),
-        // Fallback: standard Privacy settings page
-        Intent(Settings.ACTION_PRIVACY_SETTINGS)
-    ).map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-
-    for (intent in intentsToTry) {
-        try {
-            context.startActivity(intent)
-            return
-        } catch (e: ActivityNotFoundException) {
-            continue
-        }
-    }
+    IntentHelper.launchActionIntent(context, ActionType.AD_ID_SETTINGS)
 }

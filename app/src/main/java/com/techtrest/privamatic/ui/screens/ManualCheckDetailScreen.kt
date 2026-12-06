@@ -57,7 +57,6 @@ import com.techtrest.privamatic.R
 import com.techtrest.privamatic.accentOnSurface
 import com.techtrest.privamatic.accentOutlinedButtonColors
 import com.techtrest.privamatic.data.UserScan
-import com.techtrest.privamatic.data.model.ActionType
 import com.techtrest.privamatic.data.model.ManualCheckState
 import com.techtrest.privamatic.data.model.ManualCheckType
 import com.techtrest.privamatic.ui.components.getProgressColor
@@ -171,7 +170,7 @@ fun ManualCheckDetailScreen(
                     onClick = {
                         IntentHelper.launchActionIntent(
                             context = context,
-                            actionType = getSettingsActionType(checkState.type),
+                            actionType = checkState.type.settingsActionType,
                             // A review can change a scanned check (Location: Background location).
                             onReturn = UserScan.FixReturn(null)
                         )
@@ -576,14 +575,5 @@ private fun getSteps(context: Context, type: ManualCheckType): List<String> {
             context.getString(R.string.copy_manual_adid_step_2),
             context.getString(R.string.copy_manual_adid_step_3)
         )
-    }
-}
-
-private fun getSettingsActionType(type: ManualCheckType): ActionType {
-    return when (type) {
-        ManualCheckType.LOCATION_ALWAYS_ON -> ActionType.LOCATION_SETTINGS
-        ManualCheckType.CAMERA_MIC_ACCESS -> ActionType.PRIVACY_SETTINGS
-        ManualCheckType.UNUSED_APPS -> ActionType.APP_MANAGEMENT_SETTINGS
-        ManualCheckType.ADVERTISING_ID_CHECK -> ActionType.PRIVACY_SETTINGS
     }
 }

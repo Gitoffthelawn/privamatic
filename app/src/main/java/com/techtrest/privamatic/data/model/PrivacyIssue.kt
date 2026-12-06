@@ -55,9 +55,28 @@ data class PrivacyIssue(
      * The settings page the row's button opens, or null for no button. A preinstalled app
      * gets none: its App info page puts Disable one tap away, which can break a stock phone
      * (v1.6 hard rule, Oliver's call 10). Its point deduction is unchanged (call 12).
+     * Buttons are for rows that fail (spec 4.7); the checks that got theirs in v1.6 run 6
+     * show none while unknown, until run 10 (spec 4.8) gives unknown rows their own.
      */
     val rowActionType: ActionType?
-        get() = if (isPreinstalledApp) null else check.actionType
+        get() = when {
+            isPreinstalledApp || isSecure -> null
+            isUnknown && check in FAILING_ONLY_BUTTONS -> null
+            else -> check.actionType
+        }
+
+    private companion object {
+        val FAILING_ONLY_BUTTONS = setOf(
+            PrivacyCheck.SCREEN_LOCK,
+            PrivacyCheck.BIOMETRIC_AUTH,
+            PrivacyCheck.USB_DEBUGGING,
+            PrivacyCheck.DEVELOPER_OPTIONS,
+            PrivacyCheck.VPN_CONNECTION,
+            PrivacyCheck.PRIVATE_DNS,
+            PrivacyCheck.WIFI_SCANNING,
+            PrivacyCheck.FIND_MY_DEVICE
+        )
+    }
 }
 
 /**
