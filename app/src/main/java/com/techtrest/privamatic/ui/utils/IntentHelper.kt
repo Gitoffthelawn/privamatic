@@ -62,8 +62,9 @@ object IntentHelper {
         packageName: String? = null,
         onReturn: UserScan.FixReturn? = null
     ) {
-        val chain = chainFor(actionType, packageName, Build.VERSION.SDK_INT)
-            .filter { !it.needsSystemHandler || hasSystemHandler(context, it.action) }
+        val chain = usableSteps(chainFor(actionType, packageName, Build.VERSION.SDK_INT)) {
+            hasSystemHandler(context, it)
+        }
         val opened = launchFirst(chain) { context.startActivity(it.toIntent()) }
         when {
             opened == null -> showToast(context, R.string.copy_intent_unavailable)
@@ -81,6 +82,22 @@ object IntentHelper {
      */
     internal fun showsNearestPageToast(chain: List<SettingsTarget>, opened: Int): Boolean =
         opened > 0 && chain[opened].action == Settings.ACTION_SETTINGS
+
+    /**
+     * The steps of [chain] worth trying: a system-update step only with a real system handler,
+     * and an explicit component only if it parses, so a typo moves on to the next step instead
+     * of launching a bare ACTION_MAIN (review round 1, L5).
+     */
+    internal fun usableSteps(chain: List<SettingsTarget>, hasSystemHandler: (String) -> Boolean): List<SettingsTarget> =
+        chain.filter {
+            (!it.needsSystemHandler || hasSystemHandler(it.action)) && (it.component == null || parsesAsComponent(it.component))
+        }
+
+    /** Same rule as ComponentName.unflattenFromString: "package/class", both parts present. */
+    private fun parsesAsComponent(flat: String): Boolean {
+        val sep = flat.indexOf('/')
+        return sep > 0 && sep + 1 < flat.length
+    }
 
     /**
      * Tries [chain] in order and returns the index of the step that started, or null if none
@@ -169,10 +186,10 @@ object IntentHelper {
             )
             // Permission manager itself needs a system permission. Below Android 10 the privacy
             // action opens Backup in AOSP, so Android 9 goes straight to Apps.
+            // The privacy page stays as the fallback on 13+ too (review round 1, L3).
             ActionType.PRIVACY_CONTROLS -> listOfNotNull(
                 SettingsTarget(PRIVACY_CONTROLS).takeIf { sdkInt >= Build.VERSION_CODES.TIRAMISU },
-                SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS)
-                    .takeIf { sdkInt in Build.VERSION_CODES.Q until Build.VERSION_CODES.TIRAMISU },
+                SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS).takeIf { sdkInt >= Build.VERSION_CODES.Q },
                 SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
             )
             // No unused-apps page before Android 12. MANAGE_UNUSED_APPS is public but needs
@@ -182,14 +199,13 @@ object IntentHelper {
                     .takeIf { sdkInt >= Build.VERSION_CODES.S },
                 SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
             )
-            ActionType.AD_ID_SETTINGS -> listOf(
+            // Never ends on a hidden action: the public privacy page (10+), then Settings (review round 1, M2)
+            ActionType.AD_ID_SETTINGS -> listOfNotNull(
                 SettingsTarget(Intent.ACTION_MAIN, component = ADS_IDENTITY_ACTIVITY),
                 SettingsTarget(Intent.ACTION_MAIN, component = ADS_SETTINGS_ACTIVITY),
-                when {
-                    sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> SettingsTarget(PRIVACY_ADVANCED_SETTINGS)
-                    sdkInt >= Build.VERSION_CODES.Q -> SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS)
-                    else -> settings
-                }
+                SettingsTarget(PRIVACY_ADVANCED_SETTINGS).takeIf { sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE },
+                SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS).takeIf { sdkInt >= Build.VERSION_CODES.Q },
+                settings
             )
             ActionType.INPUT_METHOD_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_INPUT_METHOD_SETTINGS), settings)
         }

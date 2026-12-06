@@ -43,15 +43,15 @@ class DeepLinksTest {
     }
 
     @Test
-    fun `Camera and mic review opens Privacy controls on 13+`() {
-        assertEquals(
-            listOf("android.settings.PRIVACY_CONTROLS", Settings.ACTION_APPLICATION_SETTINGS),
-            actions(ActionType.PRIVACY_CONTROLS, 33)
+    fun `Camera and mic review opens Privacy controls on 13+, then the privacy page (review L3)`() {
+        for (sdk in listOf(33, 35, 37)) assertEquals(
+            listOf("android.settings.PRIVACY_CONTROLS", Settings.ACTION_PRIVACY_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS),
+            actions(ActionType.PRIVACY_CONTROLS, sdk)
         )
     }
 
     @Test
-    fun `Camera and mic review uses the privacy page only on 10 to 12`() {
+    fun `Camera and mic review starts at the privacy page on 10 to 12`() {
         for (sdk in listOf(29, 31, 32)) assertEquals(
             listOf(Settings.ACTION_PRIVACY_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS),
             actions(ActionType.PRIVACY_CONTROLS, sdk)
@@ -87,10 +87,45 @@ class DeepLinksTest {
             "com.google.android.gms/com.google.android.gms.adid.settings.AdsSettingsActivity"
         )
         for (sdk in listOf(28, 30, 34)) assertEquals(gms, components(sdk))
-        assertEquals("android.settings.PRIVACY_ADVANCED_SETTINGS", chain(ActionType.AD_ID_SETTINGS, 34)[2].action)
-        assertEquals(Settings.ACTION_PRIVACY_SETTINGS, chain(ActionType.AD_ID_SETTINGS, 30)[2].action)
-        assertEquals(Settings.ACTION_SETTINGS, chain(ActionType.AD_ID_SETTINGS, 28)[2].action)
-        for (sdk in listOf(28, 30, 34)) assertEquals(3, chain(ActionType.AD_ID_SETTINGS, sdk).size)
+        // Review round 1, M2: public pages after the hidden one, and Settings on every version
+        assertEquals(
+            listOf("android.settings.PRIVACY_ADVANCED_SETTINGS", Settings.ACTION_PRIVACY_SETTINGS, Settings.ACTION_SETTINGS),
+            actions(ActionType.AD_ID_SETTINGS, 34).drop(2)
+        )
+        assertEquals(listOf(Settings.ACTION_PRIVACY_SETTINGS, Settings.ACTION_SETTINGS), actions(ActionType.AD_ID_SETTINGS, 30).drop(2))
+        assertEquals(listOf(Settings.ACTION_SETTINGS), actions(ActionType.AD_ID_SETTINGS, 28).drop(2))
+    }
+
+    private val hiddenActions = setOf(
+        "android.settings.SYSTEM_UPDATE_SETTINGS",
+        "android.settings.LOCATION_SCANNING_SETTINGS",
+        "android.settings.PRIVACY_CONTROLS",
+        "android.settings.PRIVACY_ADVANCED_SETTINGS"
+    )
+
+    @Test
+    fun `no chain ends on a hidden action or an explicit component (review M2)`() {
+        for (type in ActionType.values()) for (sdk in 28..37) {
+            val last = IntentHelper.chainFor(type, "com.example", sdk).last()
+            assertFalse("$type on $sdk ends on ${last.action}", last.action in hiddenActions)
+            assertNull("$type on $sdk ends on a component", last.component)
+        }
+    }
+
+    @Test
+    fun `a component that doesn't parse is skipped, never launched as a bare main intent (review L5)`() {
+        val broken = SettingsTarget(android.content.Intent.ACTION_MAIN, component = "com.android.settings.NoSlash")
+        val trailing = SettingsTarget(android.content.Intent.ACTION_MAIN, component = "com.android.settings/")
+        val settings = SettingsTarget(Settings.ACTION_SETTINGS)
+        assertEquals(listOf(settings), IntentHelper.usableSteps(listOf(broken, trailing, settings)) { true })
+    }
+
+    @Test
+    fun `every component in the chains parses`() {
+        for (type in ActionType.values()) for (sdk in 28..37) {
+            val c = IntentHelper.chainFor(type, "com.example", sdk)
+            assertEquals("$type on $sdk", c, IntentHelper.usableSteps(c) { true })
+        }
     }
 
     @Test
@@ -129,6 +164,12 @@ class DeepLinksTest {
         assertEquals(ActionType.INPUT_METHOD_SETTINGS, QuickWinType.REPLACE_KEYBOARD.actionType)
         assertEquals(ActionType.WIFI_SCANNING_SETTINGS, QuickWinType.DISABLE_WIFI_SCANNING.actionType)
         assertEquals(ActionType.AD_ID_SETTINGS, QuickWinType.DISABLE_ADVERTISING_ID.actionType)
+    }
+
+    @Test
+    fun `Enable Private DNS opens the highlighted Private DNS page like its row (review M1)`() {
+        assertEquals(ActionType.PRIVATE_DNS_SETTINGS, QuickWinType.ENABLE_PRIVATE_DNS.actionType)
+        assertEquals(PrivacyCheck.PRIVATE_DNS.actionType, QuickWinType.ENABLE_PRIVATE_DNS.actionType)
     }
 
     @Test

@@ -149,7 +149,7 @@ enum class QuickWinType(
         description = R.string.quick_win_enable_private_dns_description,
         timeEstimate = "1 minute",
         icon = Icons.Default.Language,
-        actionType = ActionType.NETWORK_SETTINGS,
+        actionType = ActionType.PRIVATE_DNS_SETTINGS,
         actionLabel = R.string.quick_win_enable_private_dns_action,
         instructions = R.string.quick_win_enable_private_dns_instructions
     ),
