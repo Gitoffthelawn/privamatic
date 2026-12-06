@@ -52,32 +52,38 @@ class NetworkSecurityChecker(private val context: Context) {
 
     fun checkPrivateDns(): PrivacyIssue = checkPrivateDns(Build.VERSION.SDK_INT)
 
-    /** [sdkInt] is a parameter so tests can take the Android 9+ path (SDK_INT is 0 in unit tests). */
-    internal fun checkPrivateDns(sdkInt: Int): PrivacyIssue {
+    /**
+     * [sdkInt] is a parameter so tests can take the Android 9+ path (SDK_INT is 0 in unit tests);
+     * [readGlobal] and [vpnActive] let tests stand in for Settings.Global and the network.
+     */
+    internal fun checkPrivateDns(
+        sdkInt: Int,
+        readGlobal: (String) -> String? = { Settings.Global.getString(context.contentResolver, it) },
+        vpnActive: () -> Boolean = { isVpnActive() }
+    ): PrivacyIssue {
         return try {
             if (sdkInt >= Build.VERSION_CODES.P) {
-                val privateDnsMode = Settings.Global.getString(
-                    context.contentResolver,
-                    "private_dns_mode"
-                )
-
-                val hostname = Settings.Global.getString(
-                    context.contentResolver,
-                    "private_dns_specifier"
-                )
-                // Read only when the mode is unset (Oliver, 6 Dec)
+                // "" is unset too, as in AOSP's TextUtils.isEmpty (review round 1, M1)
+                val privateDnsMode = readGlobal("private_dns_mode")?.ifEmpty { null }
+                val hostname = readGlobal("private_dns_specifier")
+                // Read only when the mode is unset (Oliver, 6 Dec). A hidden key: if it can't be
+                // read, it counts as unset, so the VPN rule and Automatic still apply (M2)
                 val defaultMode = if (privateDnsMode == null) {
-                    Settings.Global.getString(context.contentResolver, "private_dns_default_mode")
+                    try {
+                        readGlobal("private_dns_default_mode")
+                    } catch (_: Exception) {
+                        null
+                    }
                 } else {
                     null
                 }
-                privateDnsIssue(privateDnsMode, hostname, defaultMode, vpnActive = { isVpnActive() })
+                privateDnsIssue(privateDnsMode, hostname, defaultMode, vpnActive = vpnActive)
             } else {
                 // Private DNS not available before Android 9
                 PrivacyIssue(
                     check = PrivacyCheck.PRIVATE_DNS,
                     isSecure = true, // Don't penalize older devices
-                    currentStatus = "Not available on Android < 9",
+                    currentStatus = context.getString(R.string.status_private_dns_not_available),
                     technicalDetails = "Private DNS requires Android 9 (API 28) or higher"
                 )
             }
@@ -102,7 +108,7 @@ class NetworkSecurityChecker(private val context: Context) {
             PrivacyIssue(
                 check = PrivacyCheck.PRIVATE_DNS,
                 isSecure = true,
-                currentStatus = "VPN active — DNS handled by VPN",
+                currentStatus = context.getString(R.string.status_private_dns_vpn),
                 technicalDetails = "Private DNS is not configured, but an active VPN handles DNS routing"
             )
         } else {
@@ -121,13 +127,16 @@ class NetworkSecurityChecker(private val context: Context) {
      * are unset is it Automatic.
      */
     internal fun privateDnsIssueForMode(privateDnsMode: String?, hostname: String?, defaultMode: String? = null): PrivacyIssue {
-        if (privateDnsMode == null && defaultMode != null) {
-            val issue = privateDnsIssueForMode(defaultMode, hostname)
+        // An empty value is unset, as in AOSP's TextUtils.isEmpty (review round 1, M1)
+        val mode = privateDnsMode?.ifEmpty { null }
+        val default = defaultMode?.ifEmpty { null }
+        if (mode == null && default != null) {
+            val issue = privateDnsIssueForMode(default, hostname)
             return issue.copy(
-                technicalDetails = "private_dns_mode not set; private_dns_default_mode: $defaultMode (${issue.technicalDetails})"
+                technicalDetails = "private_dns_mode not set; private_dns_default_mode: $default (${issue.technicalDetails})"
             )
         }
-        return when (privateDnsMode) {
+        return when (mode) {
             "hostname" -> if (!hostname.isNullOrEmpty()) {
                 PrivacyIssue(
                     check = PrivacyCheck.PRIVATE_DNS,
@@ -147,14 +156,13 @@ class NetworkSecurityChecker(private val context: Context) {
                 check = PrivacyCheck.PRIVATE_DNS,
                 isSecure = false,
                 isPartial = true,
-                customPointDeduction = PrivacyCheck.PRIVATE_DNS.partialDeduction,
                 // Both keys unset: the phone doesn't state its mode, and some (Samsung) show Off
-                currentStatus = if (privateDnsMode == null) {
+                currentStatus = if (mode == null) {
                     context.getString(R.string.status_private_dns_unset)
                 } else {
                     context.getString(R.string.status_private_dns_automatic)
                 },
-                technicalDetails = if (privateDnsMode == null) {
+                technicalDetails = if (mode == null) {
                     "private_dns_mode not set: Android's default, Automatic (opportunistic)"
                 } else {
                     "private_dns_mode: opportunistic"
@@ -167,7 +175,7 @@ class NetworkSecurityChecker(private val context: Context) {
                 technicalDetails = "Disabled"
             )
             // A value outside the AOSP set: the real mode can't be read, so it is unknown
-            else -> unknownPrivateDns("Unknown mode: $privateDnsMode")
+            else -> unknownPrivateDns("Unknown mode: $mode")
         }
     }
 

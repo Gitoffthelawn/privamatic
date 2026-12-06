@@ -141,6 +141,8 @@
     <string name="status_private_dns_automatic">Automatic: encrypted only on networks that support it</string>
     <string name="status_private_dns_unset">Not set on this phone. Android\'s default is Automatic; some phones show this as Off.</string>
     <string name="status_private_dns_off">Off</string>
+    <string name="status_private_dns_vpn">VPN active — DNS handled by VPN</string>
+    <string name="status_private_dns_not_available">Not available on Android &lt; 9</string>
     <string name="status_usb_debugging_unknown">Cannot detect — verify in Settings > System > Developer options</string>
     <string name="status_developer_options_unknown">Cannot detect — verify in Settings > System > Developer options</string>
     <string name="status_developer_settings_redacted">Android hides this setting from apps. Check it in Settings > System > Developer options. If the phone is connected to a computer by USB, a rescan can detect it.</string>

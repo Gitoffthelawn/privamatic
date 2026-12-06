@@ -27,8 +27,14 @@ data class PrivacyIssue(
      */
     val isPartial: Boolean = false
 ) {
+    /** A partial issue costs [PrivacyCheck.partialDeduction] unless a custom value is given (review round 1, L2). */
     val pointDeduction: Int
-        get() = if (isSecure) 0 else (customPointDeduction ?: check.pointDeduction)
+        get() = when {
+            isSecure -> 0
+            customPointDeduction != null -> customPointDeduction
+            isPartial -> check.partialDeduction
+            else -> check.pointDeduction
+        }
 
     @get:StringRes
     val recommendation: Int

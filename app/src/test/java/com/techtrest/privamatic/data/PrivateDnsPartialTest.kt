@@ -34,6 +34,8 @@ class PrivateDnsPartialTest {
         const val UNSET = "Not set on this phone. Android's default is Automatic; some phones show this as Off."
         const val OFF = "Off"
         const val UNKNOWN = "Cannot detect — verify Private DNS in Settings"
+        const val VPN = "res:status_private_dns_vpn"
+        const val NOT_AVAILABLE = "res:status_private_dns_not_available"
     }
 
     private fun context(): Context = mock(Context::class.java).also {
@@ -43,6 +45,8 @@ class PrivateDnsPartialTest {
         `when`(it.getString(R.string.status_private_dns_off)).thenReturn(OFF)
         `when`(it.getString(R.string.status_private_dns_unset)).thenReturn(UNSET)
         `when`(it.getString(R.string.status_private_dns_unknown)).thenReturn(UNKNOWN)
+        `when`(it.getString(R.string.status_private_dns_vpn)).thenReturn(VPN)
+        `when`(it.getString(R.string.status_private_dns_not_available)).thenReturn(NOT_AVAILABLE)
     }
 
     private val checker = NetworkSecurityChecker(context())
@@ -296,5 +300,80 @@ class PrivateDnsPartialTest {
             UserScan.FixReturn(PrivacyCheck.PRIVATE_DNS)
         )
         assertEquals(ScanOutcome.CheckFixed(PrivacyCheck.PRIVATE_DNS, 3, 100), outcome)
+    }
+
+    // ===== External review round 1 (6 Dec) =====
+
+    /** Settings.Global as a map; a key mapped to an exception throws when read. */
+    private fun scan(values: Map<String, Any?>, vpn: Boolean = false, sdk: Int = 28) =
+        checker.checkPrivateDns(sdk, readGlobal = { key ->
+            when (val v = values[key]) {
+                is Exception -> throw v
+                else -> v as String?
+            }
+        }, vpnActive = { vpn })
+
+    @Test
+    fun `M1 an empty mode counts as unset, like AOSP's isEmpty`() {
+        val issue = mode("")
+        assertFalse(issue.isUnknown)
+        assertTrue(issue.isPartial)
+        assertEquals(3, issue.pointDeduction)
+        assertEquals(UNSET, issue.currentStatus)
+        assertEquals(6, checker.privateDnsIssueForMode("", null, defaultMode = "off").pointDeduction)
+    }
+
+    @Test
+    fun `M1 an empty default mode counts as unset`() {
+        for (mode in listOf(null, "")) {
+            val issue = checker.privateDnsIssueForMode(mode, null, defaultMode = "")
+            assertFalse("$mode/empty default", issue.isUnknown)
+            assertTrue(issue.isPartial)
+            assertEquals(3, issue.pointDeduction)
+            assertEquals(UNSET, issue.currentStatus)
+        }
+    }
+
+    @Test
+    fun `M1 the scan reads the default mode when the mode is empty`() {
+        val issue = scan(mapOf("private_dns_mode" to "", "private_dns_default_mode" to "off"))
+        assertEquals(OFF, issue.currentStatus)
+        assertEquals(6, issue.pointDeduction)
+        assertEquals(UNSET, scan(mapOf("private_dns_mode" to "", "private_dns_default_mode" to "")).currentStatus)
+    }
+
+    @Test
+    fun `M2 a default mode that can't be read counts as unset`() {
+        val values = mapOf("private_dns_mode" to null, "private_dns_default_mode" to SecurityException("not readable"))
+        val issue = scan(values)
+        assertFalse(issue.isUnknown)
+        assertTrue(issue.isPartial)
+        assertEquals(3, issue.pointDeduction)
+        assertEquals(UNSET, issue.currentStatus)
+        assertTrue("the VPN rule still applies", scan(values, vpn = true).isSecure)
+    }
+
+    @Test
+    fun `M2 a mode that can't be read is still unknown`() {
+        val issue = scan(mapOf("private_dns_mode" to SecurityException("not readable")))
+        assertTrue(issue.isUnknown)
+        assertEquals(0, issue.pointDeduction)
+    }
+
+    @Test
+    fun `L1 the VPN and old-Android texts come from strings`() {
+        assertEquals(VPN, checker.privateDnsIssue("off", null, vpnActive = { true }).currentStatus)
+        assertEquals(NOT_AVAILABLE, scan(emptyMap(), sdk = 27).currentStatus)
+    }
+
+    @Test
+    fun `L2 a partial issue costs the check's partial deduction without being told`() {
+        val issue = PrivacyIssue(PrivacyCheck.PRIVATE_DNS, isSecure = false, currentStatus = "", isPartial = true)
+        assertEquals(PrivacyCheck.PRIVATE_DNS.partialDeduction, issue.pointDeduction)
+        val unknown = PrivacyIssue(
+            PrivacyCheck.PRIVATE_DNS, isSecure = false, currentStatus = "", isPartial = true, customPointDeduction = 0
+        )
+        assertEquals("an explicit deduction still wins", 0, unknown.pointDeduction)
+        assertEquals(0, issue.copy(isSecure = true).pointDeduction)
     }
 }
