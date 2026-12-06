@@ -178,11 +178,12 @@ object QuickWinsDetector {
         } else null
     }
 
+    /** Automatic (partial) asks for a provider; off or no provider asks to turn it on (spec 4.3). */
     private fun checkPrivateDns(privacyScore: PrivacyScore): QuickWin? {
         val issue = privacyScore.issues.find { it.check == PrivacyCheck.PRIVATE_DNS }
         return if (issue != null && !issue.isSecure) {
             QuickWin(
-                type = QuickWinType.ENABLE_PRIVATE_DNS,
+                type = if (issue.isPartial) QuickWinType.SET_PRIVATE_DNS_PROVIDER else QuickWinType.ENABLE_PRIVATE_DNS,
                 relatedIssue = issue
             )
         } else null

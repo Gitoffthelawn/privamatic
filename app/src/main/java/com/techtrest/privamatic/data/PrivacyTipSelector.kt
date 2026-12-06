@@ -34,19 +34,7 @@ object PrivacyTipSelector {
         recentlyShownIds: Set<String>,
         excludeId: String? = null
     ): PrivacyTip? {
-        val insecureChecks = privacyScore.issues
-            .filter { !it.isSecure }
-            .map { it.check }
-            .toSet()
-
-        val secureChecks = privacyScore.issues
-            .filter { it.isSecure }
-            .map { it.check }
-            .toSet()
-
-        val allEligible = PrivacyTips.all.filter { tip ->
-            isTipEligible(tip, insecureChecks, secureChecks)
-        }
+        val allEligible = eligibleTips(privacyScore)
 
         // Drop the tip already on screen, unless it is the only thing we could show
         val eligible = allEligible.filterNot { it.id == excludeId }
@@ -59,6 +47,25 @@ object PrivacyTipSelector {
 
         // All eligible tips recently shown — reset window and pick from full eligible pool
         return pickWeighted(eligible)
+    }
+
+    /** Every tip that fits [privacyScore], before weighting and the recently-shown window. */
+    internal fun eligibleTips(privacyScore: PrivacyScore): List<PrivacyTip> {
+        // A partial result (Private DNS on Automatic) is neither missing nor done, so neither
+        // its "missing setting" tips nor its reinforcing ones apply
+        val insecureChecks = privacyScore.issues
+            .filter { !it.isSecure && !it.isPartial }
+            .map { it.check }
+            .toSet()
+
+        val secureChecks = privacyScore.issues
+            .filter { it.isSecure }
+            .map { it.check }
+            .toSet()
+
+        return PrivacyTips.all.filter { tip ->
+            isTipEligible(tip, insecureChecks, secureChecks)
+        }
     }
 
     /**
