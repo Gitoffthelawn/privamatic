@@ -403,6 +403,21 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
                                     isRefreshing = isRefreshing && isPullRefresh,
                                     onNavigateToManualChecks = {
                                         navigationState.selectTab(NavigationTab.ACTIONS)
+                                    },
+                                    // Biggest wins rows open what the Actions tab opens for them
+                                    onQuickWinSelected = { quickWin ->
+                                        if (quickWin.type == QuickWinType.DISABLE_ADVERTISING_ID) {
+                                            showAdIdVerification = true
+                                        } else {
+                                            showQuickWinDetail = quickWin
+                                        }
+                                    },
+                                    onManualCheckSelected = { checkType ->
+                                        if (checkType == ManualCheckType.ADVERTISING_ID_CHECK) {
+                                            showAdIdVerification = true
+                                        } else {
+                                            showManualCheckDetail = checkType
+                                        }
                                     }
                                 )
                                 1 -> ActionsScreen(

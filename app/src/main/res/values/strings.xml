@@ -974,6 +974,10 @@
     <string name="label_whats_new_got_it">Got it</string>
     <string name="label_whats_new_dismiss">Dismiss what\'s new</string>
 
+    <!-- BIGGEST WINS CARD (Dashboard, v1.6 run 9: first fixes of the ranked fix list) -->
+    <string name="label_biggest_wins_title">Biggest wins</string>
+    <string name="label_biggest_wins_all_actions">All actions</string>
+
     <string name="label_widget_config_title">Widget appearance</string>
     <string name="label_widget_show_background">Show background</string>
     <string name="label_widget_no_background">No background</string>
