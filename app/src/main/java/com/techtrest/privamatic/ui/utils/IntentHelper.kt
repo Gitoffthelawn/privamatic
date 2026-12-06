@@ -117,6 +117,11 @@ object IntentHelper {
             )
             ActionType.PRIVACY_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS), settings)
             ActionType.NETWORK_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS), settings)
+            // No Private DNS action exists: network settings with its row highlighted (spec 5)
+            ActionType.PRIVATE_DNS_SETTINGS -> listOf(
+                SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS, highlightKey = "private_dns_settings"),
+                settings
+            )
             ActionType.LOCATION_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_LOCATION_SOURCE_SETTINGS), settings)
             ActionType.SECURITY_SETTINGS -> listOf(security, settings)
             ActionType.APP_MANAGEMENT_SETTINGS -> listOf(

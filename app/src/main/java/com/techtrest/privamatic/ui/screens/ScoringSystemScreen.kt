@@ -239,7 +239,12 @@ private fun CheckPointRow(
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
             Text(
-                text = stringResource(R.string.fmt_deduction_chip, check.pointDeduction),
+                // Private DNS also has a partial value (Automatic, spec 4.3): "−6 (Automatic −3)"
+                text = if (check == PrivacyCheck.PRIVATE_DNS) {
+                    stringResource(R.string.fmt_deduction_chip_partial, check.pointDeduction, check.partialDeduction)
+                } else {
+                    stringResource(R.string.fmt_deduction_chip, check.pointDeduction)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

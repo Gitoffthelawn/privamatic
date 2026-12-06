@@ -65,19 +65,7 @@ class NetworkSecurityChecker(private val context: Context) {
                     context.contentResolver,
                     "private_dns_specifier"
                 )
-                val rawIssue = privateDnsIssueForMode(privateDnsMode, hostname)
-
-                // VPN tunnels DNS through the encrypted connection — don't penalise if VPN is active
-                if (!rawIssue.isSecure && isVpnActive()) {
-                    PrivacyIssue(
-                        check = PrivacyCheck.PRIVATE_DNS,
-                        isSecure = true,
-                        currentStatus = "VPN active — DNS handled by VPN",
-                        technicalDetails = "Private DNS is not configured, but an active VPN handles DNS routing"
-                    )
-                } else {
-                    rawIssue
-                }
+                privateDnsIssue(privateDnsMode, hostname, vpnActive = { isVpnActive() })
             } else {
                 // Private DNS not available before Android 9
                 PrivacyIssue(
@@ -93,8 +81,29 @@ class NetworkSecurityChecker(private val context: Context) {
     }
 
     /**
-     * Maps the private_dns_mode setting to a result. AOSP defines only "off",
-     * "opportunistic" and "hostname"; unset means the opportunistic default.
+     * The Private DNS result for the setting, with the VPN rule on top (Oliver's call 4): an
+     * active VPN tunnels DNS through its encrypted connection, so a failing or partial setting
+     * passes while one is up. [vpnActive] is asked only when the setting doesn't pass.
+     */
+    internal fun privateDnsIssue(privateDnsMode: String?, hostname: String?, vpnActive: () -> Boolean): PrivacyIssue {
+        val rawIssue = privateDnsIssueForMode(privateDnsMode, hostname)
+        return if (!rawIssue.isSecure && vpnActive()) {
+            PrivacyIssue(
+                check = PrivacyCheck.PRIVATE_DNS,
+                isSecure = true,
+                currentStatus = "VPN active — DNS handled by VPN",
+                technicalDetails = "Private DNS is not configured, but an active VPN handles DNS routing"
+            )
+        } else {
+            rawIssue
+        }
+    }
+
+    /**
+     * Maps the private_dns_mode setting to a result (spec 4.3, Oliver 23 Nov). AOSP defines only
+     * "off", "opportunistic" and "hostname"; unset means Android's default, Automatic (call 16).
+     * Automatic costs half the points: it encrypts only on networks that support it and silently
+     * falls back otherwise. Judged by the setting only, never by the current network.
      */
     internal fun privateDnsIssueForMode(privateDnsMode: String?, hostname: String?): PrivacyIssue =
         when (privateDnsMode) {
@@ -102,27 +111,33 @@ class NetworkSecurityChecker(private val context: Context) {
                 PrivacyIssue(
                     check = PrivacyCheck.PRIVATE_DNS,
                     isSecure = true,
-                    currentStatus = "Custom hostname configured",
+                    currentStatus = context.getString(R.string.fmt_status_private_dns_provider_set, hostname),
                     technicalDetails = "Hostname: $hostname"
                 )
             } else {
                 PrivacyIssue(
                     check = PrivacyCheck.PRIVATE_DNS,
                     isSecure = false,
-                    currentStatus = "Hostname mode set but no hostname configured",
+                    currentStatus = context.getString(R.string.status_private_dns_no_provider),
                     technicalDetails = "Hostname mode is active but no hostname is provided"
                 )
             }
             "opportunistic", null -> PrivacyIssue(
                 check = PrivacyCheck.PRIVATE_DNS,
-                isSecure = true,
-                currentStatus = "Automatic mode (opportunistic)",
-                technicalDetails = "Automatic mode"
+                isSecure = false,
+                isPartial = true,
+                customPointDeduction = PrivacyCheck.PRIVATE_DNS.partialDeduction,
+                currentStatus = context.getString(R.string.status_private_dns_automatic),
+                technicalDetails = if (privateDnsMode == null) {
+                    "private_dns_mode not set: Android's default, Automatic (opportunistic)"
+                } else {
+                    "private_dns_mode: opportunistic"
+                }
             )
             "off" -> PrivacyIssue(
                 check = PrivacyCheck.PRIVATE_DNS,
                 isSecure = false,
-                currentStatus = "Not configured",
+                currentStatus = context.getString(R.string.status_private_dns_off),
                 technicalDetails = "Disabled"
             )
             // A value outside the AOSP set: the real mode can't be read, so it is unknown

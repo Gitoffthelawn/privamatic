@@ -136,6 +136,10 @@
     <string name="status_screen_lock_unknown">Cannot detect — verify Screen lock in Settings</string>
     <string name="status_vpn_unknown">Cannot detect — verify VPN in Settings</string>
     <string name="status_private_dns_unknown">Cannot detect — verify Private DNS in Settings</string>
+    <string name="fmt_status_private_dns_provider_set">Provider set: %1$s</string>
+    <string name="status_private_dns_no_provider">Hostname mode with no provider</string>
+    <string name="status_private_dns_automatic">Automatic: encrypted only on networks that support it</string>
+    <string name="status_private_dns_off">Off</string>
     <string name="status_usb_debugging_unknown">Cannot detect — verify in Settings > System > Developer options</string>
     <string name="status_developer_options_unknown">Cannot detect — verify in Settings > System > Developer options</string>
     <string name="status_developer_settings_redacted">Android hides this setting from apps. Check it in Settings > System > Developer options. If the phone is connected to a computer by USB, a rescan can detect it.</string>
@@ -512,9 +516,16 @@
     <string name="quick_win_enable_private_dns_title">Enable Private DNS</string>
     <string name="quick_win_enable_private_dns_description">Blocks tracking and malicious domains at network level</string>
     <string name="quick_win_enable_private_dns_time">1 minute</string>
-    <string name="quick_win_enable_private_dns_action">Open Network Settings</string>
+    <string name="quick_win_enable_private_dns_action">Open Private DNS</string>
     <string name="quick_win_enable_private_dns_short">Enable Private DNS</string>
-    <string name="quick_win_enable_private_dns_instructions">Private DNS blocks tracking and malicious domains at the network level for all apps.\n\nRecommended providers:\n• Quad9 (dns.quad9.net)\n  Privacy-focused, blocks malware, no logging\n\n• AdGuard DNS (dns.adguard-dns.com)\n  Blocks ads and trackers\n\nSteps:\n1. Open Settings app\n2. Go to \'Network &amp; Internet\'\n3. Tap \'Private DNS\'\n4. Select \'Private DNS provider hostname\'\n5. Enter: dns.quad9.net\n6. Tap \'Save\'</string>
+    <string name="quick_win_enable_private_dns_instructions">Private DNS blocks tracking and malicious domains at the network level for all apps.\n\nRecommended providers:\n• Quad9 (dns.quad9.net)\n  Privacy-focused, blocks malware, no logging\n\n• AdGuard DNS (dns.adguard-dns.com)\n  Blocks ads and trackers\n\nSteps:\n1. Tap \'Open Private DNS\'\n2. Tap \'Private DNS\' (on some phones it\'s under \'More connection settings\')\n3. Choose \'Private DNS provider hostname\'\n4. Enter dns.quad9.net and save\n5. Come back here: Privamatic checks again\n\nSome Wi-Fi networks, such as hotel or work networks, block private DNS. If a network shows no internet, switch back to Automatic while you\'re on it.</string>
+
+    <!-- Private DNS on Automatic (partial, spec 4.3) -->
+    <string name="quick_win_set_private_dns_provider_title">Set a Private DNS provider</string>
+    <string name="quick_win_set_private_dns_provider_description">Automatic mode encrypts your lookups only when the network supports it, and silently falls back to unencrypted ones when it doesn\'t. Setting a provider makes it always encrypted.</string>
+    <string name="quick_win_set_private_dns_provider_action">Open Private DNS</string>
+    <string name="quick_win_set_private_dns_provider_short">Private DNS</string>
+    <string name="quick_win_set_private_dns_provider_instructions">Steps:\n1. Tap \'Open Private DNS\'\n2. Tap \'Private DNS\' (on some phones it\'s under \'More connection settings\')\n3. Choose \'Private DNS provider hostname\'\n4. Enter dns.quad9.net and save\n5. Come back here: Privamatic checks again\n\nSome Wi-Fi networks, such as hotel or work networks, block private DNS. If a network shows no internet, switch back to Automatic while you\'re on it.</string>
 
     <!-- ============================================================ -->
     <!-- QUICK WIN TYPES — DISABLE DEVELOPER OPTIONS -->
@@ -902,6 +913,8 @@
     <!-- DETAILS > CHECKS: HEADER + BREAKDOWN VIEW -->
     <!-- ============================================================ -->
     <string name="fmt_deduction_chip">−%d</string>
+    <!-- Scoring System: a check with a partial deduction (Private DNS: −6, Automatic −3) -->
+    <string name="fmt_deduction_chip_partial">−%1$d (Automatic −%2$d)</string>
     <string name="label_breakdown_perfect_score">No deductions — perfect score!</string>
     <string name="label_details_view_breakdown">Show score breakdown</string>
     <string name="label_details_view_checks">Show checks list</string>

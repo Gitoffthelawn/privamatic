@@ -149,9 +149,20 @@ enum class QuickWinType(
         description = R.string.quick_win_enable_private_dns_description,
         timeEstimate = "1 minute",
         icon = Icons.Default.Language,
-        actionType = ActionType.NETWORK_SETTINGS,
+        actionType = ActionType.PRIVATE_DNS_SETTINGS,
         actionLabel = R.string.quick_win_enable_private_dns_action,
         instructions = R.string.quick_win_enable_private_dns_instructions
+    ),
+
+    /** Private DNS on Automatic: half its points (spec 4.3). */
+    SET_PRIVATE_DNS_PROVIDER(
+        title = R.string.quick_win_set_private_dns_provider_title,
+        description = R.string.quick_win_set_private_dns_provider_description,
+        timeEstimate = "1 minute",
+        icon = Icons.Default.Language,
+        actionType = ActionType.PRIVATE_DNS_SETTINGS,
+        actionLabel = R.string.quick_win_set_private_dns_provider_action,
+        instructions = R.string.quick_win_set_private_dns_provider_instructions
     ),
 
     DISABLE_DEVELOPER_OPTIONS(
