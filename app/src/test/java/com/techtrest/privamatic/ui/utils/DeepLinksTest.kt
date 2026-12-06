@@ -144,10 +144,30 @@ class DeepLinksTest {
     }
 
     @Test
-    fun `Private DNS opens network settings with its row highlighted`() {
-        val c = chain(ActionType.PRIVATE_DNS_SETTINGS, 35)
-        assertEquals(listOf(Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SETTINGS), c.map { it.action })
-        assertEquals("private_dns_settings", c[0].highlightKey)
+    fun `every Private DNS entry point opens the one highlighted chain (consolidation)`() {
+        // Both Quick Wins and the check row (off and Automatic). The VPN Action's "includes
+        // Private DNS" line is text only: it has no button of its own.
+        val entryPoints = listOf(
+            QuickWinType.ENABLE_PRIVATE_DNS.actionType,
+            QuickWinType.SET_PRIVATE_DNS_PROVIDER.actionType,
+            PrivacyIssue(PrivacyCheck.PRIVATE_DNS, isSecure = false, currentStatus = "").rowActionType,
+            PrivacyIssue(PrivacyCheck.PRIVATE_DNS, isSecure = false, currentStatus = "", isPartial = true).rowActionType
+        )
+        assertEquals(listOf(ActionType.PRIVATE_DNS_SETTINGS), entryPoints.distinct())
+        for (sdk in 28..37) {
+            val c = chain(ActionType.PRIVATE_DNS_SETTINGS, sdk)
+            assertEquals(listOf(Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SETTINGS), c.map { it.action })
+            assertEquals(listOf("private_dns_settings", null), c.map { it.highlightKey })
+        }
+    }
+
+    @Test
+    fun `every link type has a caller (review L4)`() {
+        val used = QuickWinType.entries.mapNotNull { it.actionType } +
+            PrivacyCheck.entries.mapNotNull { it.actionType } +
+            ManualCheckType.entries.map { it.settingsActionType } +
+            ActionType.AD_ID_SETTINGS // the Ad ID screen's own button
+        assertEquals(emptySet<ActionType>(), ActionType.entries.toSet() - used.toSet())
     }
 
     @Test
@@ -164,12 +184,6 @@ class DeepLinksTest {
         assertEquals(ActionType.INPUT_METHOD_SETTINGS, QuickWinType.REPLACE_KEYBOARD.actionType)
         assertEquals(ActionType.WIFI_SCANNING_SETTINGS, QuickWinType.DISABLE_WIFI_SCANNING.actionType)
         assertEquals(ActionType.AD_ID_SETTINGS, QuickWinType.DISABLE_ADVERTISING_ID.actionType)
-    }
-
-    @Test
-    fun `Enable Private DNS opens the highlighted Private DNS page like its row (review M1)`() {
-        assertEquals(ActionType.PRIVATE_DNS_SETTINGS, QuickWinType.ENABLE_PRIVATE_DNS.actionType)
-        assertEquals(PrivacyCheck.PRIVATE_DNS.actionType, QuickWinType.ENABLE_PRIVATE_DNS.actionType)
     }
 
     @Test
