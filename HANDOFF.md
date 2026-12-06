@@ -2,46 +2,37 @@
 
 - Format: 3
 - Project: Privamatic
-- Run: 23
+- Run: 25
 - Branch: feat/biggest-wins
-- Commit: 94e45c7
-- Time: 2026-12-06T13:08:57+01:00
+- Commit: 1078406
+- Time: 2026-12-06T18:58:56+01:00
 - Deviations: 3 (the words are in status.json, not in this public file)
 
 ## Where we are
-
-Long unattended run of 6 Dec, all four steps done.
-- Step 0: the 29 Nov repo rules (fresh build before every phone check, checksum of the installed app, no screenshots of device-info screens, procedure for agent and hook files) are in CLAUDE.md and merged into master. master is one merge ahead of origin and waits to be pushed. The new device-verify rules wait as scripts/device-verify.md.proposed.
-- Step 1, feat/private-dns-partial (v1.6 run 5): Private DNS on Automatic or unset now costs 3 of its 6 points, with its own Quick Win "Set a Private DNS provider". 372 unit tests pass. Pixel 8 and S8 checks passed, including "Private DNS fixed · +3 pts".
-- Step 2, feat/settings-deep-links (v1.6 run 6): every Settings button opens the most specific page, with fallbacks, and eight more checks get a button on failing rows. 376 unit tests pass. Pixel 8 and S8 checks passed. One fix round: the Unused apps page that the system refuses was dropped.
-- Step 3, feat/biggest-wins (v1.6 run 9): the Dashboard shows a "Biggest wins" card with the top three fixes, and the Actions tile counts the same list. 363 unit tests pass. Pixel 8 and S8 checks passed.
-- Each feature branch has its review files in docs/reviews and is not merged. The three branches merge cleanly with each other. feat/biggest-wins is checked out.
-- Not verified on a phone: the Private DNS, Find Hub and background-location buttons and the Location count line, because those checks pass on both phones; Settings row highlights.
-- Both phones are as found: the debug build is installed and no setting is changed.
+Cursor's round 1 findings (no High) are fixed on all three v1.6 branches, each with its findings file and a resolution line per finding (no round 2, Oliver's decision):
+- feat/private-dns-partial: an empty Private DNS setting counts as unset; an unreadable default mode counts as unset, so −3 and the VPN rule still apply; two status texts moved into strings.xml; a partial result costs half the points by itself.
+- feat/settings-deep-links: Enable Private DNS opens the highlighted Private DNS page; the Advertising ID button always ends on a public page (privacy page, then Settings); Camera & Mic keeps the privacy page as a fallback on Android 13+; a malformed page name is skipped.
+- feat/biggest-wins: the Dashboard uses the main screen's review list, so returning from Details can't show a wrong card; an Ad ID fix with no gain no longer hides the Ad ID review; card spacing on the Material scale with row titles aligned to the heading; an unused helper removed.
+Your three merges into master will go through without conflicts: both branches wrote HANDOFF.md, so the two earlier branches are already merged into feat/biggest-wins with that conflict resolved. The combined code passes all 428 unit tests and builds.
+Nothing new was checked on a phone in this part. The phone check runs on the consolidation build after your merges.
+Found: the main screen asks for the review list again on each redraw (old code, harmless, no visible effect). Not changed.
 
 ## Blocked on you
-
-- Run the external review of feat/private-dns-partial in Cursor.
-- Run the external review of feat/settings-deep-links in Cursor.
-- Run the external review of feat/biggest-wins in Cursor.
-- Copy scripts/device-verify.md.proposed over .claude/agents/device-verify.md.
-- Push master (step 0's merge).
+- In your terminal, in the Privamatic folder, run:
+  git switch master
+  git merge --no-ff feat/private-dns-partial
+  git merge --no-ff feat/settings-deep-links
+  git merge --no-ff feat/biggest-wins
+  Stay on master, then tell the session "merged".
 
 ## Red flags
-
 None
 
 ## Pending decisions
-
-- Samsung shows an unset Private DNS as Off, while the app scores it as Automatic (−3) per call 16. Should Samsung phones count unset as Off (−6)?
-- On the S8, "Check for updates" opens About phone, although Play's System update page exists there. Its handler isn't marked as a real updater. Trust it anyway?
-- Oliver's call built: a due Advertising ID review counts only when the Ad ID check fails and its Quick Win isn't listed, so the card never shows a gain the score can't give.
-- The Advertising ID row on the Checks tab has no button; it points to Actions. Add one in a later run?
+None. Oliver's calls taken with the conservative default: Biggest wins row padding 4 dp (not 8), to keep the card compact on the S8.
 
 ## Next step for chat
-
-Oliver runs the three Cursor reviews and saves each findings file. The next session proves or rejects each finding, fixes, and merges each branch whose round has no High. Then comes the v1.6 release run.
+None: after "merged" the session builds the consolidation branch, phone-checks it on the Pixel 8 and S8, and merges it.
 
 ## Unapplied ROADMAP UPDATE blocks
-
 None
