@@ -1,9 +1,7 @@
 package com.techtrest.privamatic.data
 
 import android.content.Context
-import android.provider.Settings
 import com.techtrest.privamatic.R
-import com.techtrest.privamatic.data.model.ActionType
 import com.techtrest.privamatic.data.model.PrivacyCheck
 import com.techtrest.privamatic.data.model.PrivacyIssue
 import com.techtrest.privamatic.data.model.PrivacyScore
@@ -12,7 +10,6 @@ import com.techtrest.privamatic.data.model.QuickWinType
 import com.techtrest.privamatic.data.model.getTrackingIssuesCount
 import com.techtrest.privamatic.data.scanner.PrivacyScoreCalculator
 import com.techtrest.privamatic.data.scanner.checks.NetworkSecurityChecker
-import com.techtrest.privamatic.ui.utils.IntentHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -259,20 +256,7 @@ class PrivateDnsPartialTest {
         assertEquals(listOf(3), vpn.alsoFixes.map { it.pointDeduction })
     }
 
-    @Test
-    fun `both Private DNS Actions open the Private DNS page`() {
-        assertEquals(ActionType.PRIVATE_DNS_SETTINGS, QuickWinType.ENABLE_PRIVATE_DNS.actionType)
-        assertEquals(ActionType.PRIVATE_DNS_SETTINGS, QuickWinType.SET_PRIVATE_DNS_PROVIDER.actionType)
-    }
-
-    @Test
-    fun `the Private DNS page is network settings with its row highlighted, then Settings`() {
-        for (sdk in listOf(28, 35, 37)) {
-            val chain = IntentHelper.chainFor(ActionType.PRIVATE_DNS_SETTINGS, null, sdk)
-            assertEquals(listOf(Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SETTINGS), chain.map { it.action })
-            assertEquals("private_dns_settings", chain.first().highlightKey)
-        }
-    }
+    // Where both Private DNS Actions and the row lead: DeepLinksTest, one test for every entry point
 
     // ===== Tips =====
 
