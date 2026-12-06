@@ -64,13 +64,14 @@ class DeepLinksTest {
     }
 
     @Test
-    fun `Unused apps on 12+ tries the unused-apps page, then Apps with the row highlighted, then the app list`() {
+    fun `Unused apps on 12+ opens Apps with the row highlighted, then the app list`() {
+        // MANAGE_UNUSED_APPS needs GRANT_RUNTIME_PERMISSIONS: refused on the Pixel 8 (6 Dec), so not tried
         val c = chain(ActionType.UNUSED_APPS, 31)
-        assertEquals("android.intent.action.MANAGE_UNUSED_APPS", c[0].action)
-        assertEquals("com.android.settings/com.android.settings.Settings\$AppDashboardActivity", c[1].component)
-        assertEquals("hibernated_apps", c[1].highlightKey)
+        assertEquals("com.android.settings/com.android.settings.Settings\$AppDashboardActivity", c[0].component)
+        assertEquals("hibernated_apps", c[0].highlightKey)
         assertEquals(Settings.ACTION_APPLICATION_SETTINGS, c.last().action)
-        assertEquals(3, c.size)
+        assertEquals(2, c.size)
+        assertTrue(c.none { it.action == "android.intent.action.MANAGE_UNUSED_APPS" })
     }
 
     @Test

@@ -175,9 +175,9 @@ object IntentHelper {
                     .takeIf { sdkInt in Build.VERSION_CODES.Q until Build.VERSION_CODES.TIRAMISU },
                 SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
             )
-            // No unused-apps page before Android 12
+            // No unused-apps page before Android 12. MANAGE_UNUSED_APPS is public but needs
+            // GRANT_RUNTIME_PERMISSIONS (refused on the Pixel 8, 6 Dec), so it isn't tried.
             ActionType.UNUSED_APPS -> listOfNotNull(
-                SettingsTarget(MANAGE_UNUSED_APPS).takeIf { sdkInt >= Build.VERSION_CODES.S },
                 SettingsTarget(Intent.ACTION_MAIN, component = APP_DASHBOARD_ACTIVITY, highlightKey = "hibernated_apps")
                     .takeIf { sdkInt >= Build.VERSION_CODES.S },
                 SettingsTarget(Settings.ACTION_APPLICATION_SETTINGS)
@@ -227,10 +227,6 @@ object IntentHelper {
     private const val LOCATION_SCANNING_SETTINGS = "android.settings.LOCATION_SCANNING_SETTINGS"
     private const val PRIVACY_CONTROLS = "android.settings.PRIVACY_CONTROLS"
     private const val PRIVACY_ADVANCED_SETTINGS = "android.settings.PRIVACY_ADVANCED_SETTINGS"
-
-    // Public since Android 12, but it may need a permission this app doesn't hold: the chain
-    // then moves on (spec section 5: kept first only if it opens on the Pixel 8)
-    private const val MANAGE_UNUSED_APPS = "android.intent.action.MANAGE_UNUSED_APPS"
 
     // Explicit activities for pages without a public action; a missing or unexported one
     // throws, and the chain moves on
