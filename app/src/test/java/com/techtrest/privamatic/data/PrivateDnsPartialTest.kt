@@ -1,7 +1,6 @@
 package com.techtrest.privamatic.data
 
 import android.content.Context
-import android.provider.Settings
 import com.techtrest.privamatic.R
 import com.techtrest.privamatic.data.model.PrivacyCheck
 import com.techtrest.privamatic.data.model.PrivacyIssue
