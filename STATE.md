@@ -129,6 +129,8 @@ It is the real guard. The allow and deny lists are a convenience.
 - [x] S8 recheck (installed sha256 = APK `594da22f…`): row "Automatic: encrypted only on networks that support it" −3, Quick Win +3 (`s8-10`); Samsung's Private DNS dialog has **Aus (Off)** selected (`s8-11`); keys still `null`. So the app still doesn't match Samsung's page on this S8: with both keys unset, Oliver's rule gives Automatic. Needs Oliver's call (Samsung-only rule or keep). Crash buffer empty; settings unchanged; S8 on its home screen.
 - [x] Found: on the S8 "Open Private DNS" lands on Verbindungen, two taps from the Private DNS dialog (known since run 5; the steps mention "More connection settings").
 - [x] Screens checked by eye: `p8-06` and `s8-04` show no Wi-Fi name; `s8-10`, `s8-11` new, no identifiers. Review files regenerated; the change added to `-prompt-1.md` (context + invariant 11).
+- [x] Oliver (6 Dec, inbox block): keep Automatic (−3) when both keys are unset, no manufacturer rule; the row says so. Built: `status_private_dns_unset` "Not set on this phone. Android's default is Automatic; some phones show this as Off." only for both unset; points and Quick Win unchanged. Test first: 2 failed on the old text; after: 378 tests, 0 failures. Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun`, `assembleDebug --rerun-tasks` pass (APK `3d26e012…`). Not seen on a phone (Oliver: no phone this step); the longer text's wrap in the row is unchecked. Review diff regenerated without `docs/reviews` and `docs/screens`; `-prompt-1.md` invariant 12.
+- [x] Oliver merged `chore/install-device-verify-rules-dec` into `master` and pushed (`289d966` on origin).
 
 ### 2026-12-06 — long unattended run, step 0: repo rules of 29 Nov (`chore/repo-rules-29-nov`, docs only)
 

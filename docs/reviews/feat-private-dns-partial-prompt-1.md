@@ -18,6 +18,10 @@ Added to this round before it ran (Oliver, 6 Dec): when private_dns_mode is
 unset, the checker reads private_dns_default_mode and uses it if the phone
 sets one; only when both are unset is it Automatic (−3). An explicit mode
 always wins. On the S8 both read null, so its result is unchanged.
+Also added (Oliver, 6 Dec): when both keys are unset, the score stays
+Automatic (−3, no manufacturer rule) but the row reads "Not set on this
+phone. Android's default is Automatic; some phones show this as Off."
+(status_private_dns_unset); every other case keeps its text.
 
 Standing invariants — check that each holds on every path this diff touches:
 1. Offline: no INTERNET permission, no network calls, no new dependency that
@@ -52,3 +56,5 @@ Run-specific invariants:
     off, with default "opportunistic" costs 3; a set mode ignores the
     default; a default outside the AOSP values is unknown at 0, like an
     unknown mode; the VPN rule still passes all of them.
+12. The not-set text appears only when both keys are unset; the points and
+    the Quick Win for that case are unchanged (−3, +3).

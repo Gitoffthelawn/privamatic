@@ -1,8 +1,65 @@
+diff --git a/HANDOFF.md b/HANDOFF.md
+index 3b4f044..05d6668 100644
+--- a/HANDOFF.md
++++ b/HANDOFF.md
+@@ -2,37 +2,32 @@
+ 
+ - Format: 3
+ - Project: Privamatic
+-- Run: 22
+-- Branch: feat/fix-list
+-- Commit: 7878203
+-- Time: 2026-11-29T18:21:25+01:00
+-- Deviations: 3 (the words are in status.json, not in this public file)
++- Run: 24
++- Branch: feat/private-dns-partial
++- Commit: 2bb7902
++- Time: 2026-12-06T13:35:46+01:00
++- Deviations: 2 (the words are in status.json, not in this public file)
+ 
+ ## Where we are
+-v1.6 run 4 (`feat/fix-list`, the ranked fix list) passed its Pixel 8 checks and is merged into master on this computer. Master is not pushed yet.
+-On the Pixel 8 (fresh debug build):
+-- The VPN tile shows +13 while Private DNS is off and says it includes Private DNS (+6); Private DNS keeps its own +6 tile.
+-- Trusting notification-access apps one at a time lowers the tile: +15, +10, +5, then gone once only trusted apps are left. Google apps can't be trusted, by design.
+-- Location access shows the right app count and points, and opens the location permissions page.
+-- The Developer options tile includes USB debugging's points, and its page opens. Nothing was switched off.
+-- The Chrome row shows the new text, −1 pt, no button.
+-On the S8, "Check for updates" opens About phone with no "closest page" message. On the Pixel 8 the patch is current, so that button doesn't show there.
+-Not checked on a phone: the Fingerprint tile's enrolment page. The tile only appears once a screen lock is set, and the Pixel 8 has none. Kept as an open item (your call: merge without it).
+-Found: with one app, the Location access text reads "…all the time: 1. Set each one…", which looks like step 1 of a list. Noted for a copy batch.
+-Gate: 351 unit tests, 0 failures; the debug build passes.
+-Both phones are on their home screens with the new debug build. Every setting changed for the checks is back as it was.
++The device-verify agent file Oliver copied is committed on chore/install-device-verify-rules-dec (off master, proposal deleted, STATE item ticked), waiting for Oliver to merge and push.
++Run 5 (feat/private-dns-partial) now also reads the phone's default Private DNS mode when the mode is unset: default Off costs 6, default Automatic 3, both unset stays Automatic (3). 377 unit tests pass; build checked on the S8 by checksum.
++On the S8 both settings are unset, so the app still shows Automatic (−3) while Samsung's own page shows Off. The review files for round 1 include the change. feat/private-dns-partial is checked out for Cursor.
++Found: STATE.md is at 163 lines; older runs move to the archive once runs 5, 6 and 9 are merged (moving them now would collide between the branches).
+ 
+ ## Blocked on you
+-None
++- Install the agent file on master: merge chore/install-device-verify-rules-dec and push (commands in the report).
++- Run external review round 1 of feat/private-dns-partial in Cursor.
++- Run external review round 1 of feat/settings-deep-links in Cursor.
++- Run external review round 1 of feat/biggest-wins in Cursor.
+ 
+ ## Red flags
+ None
+ 
+ ## Pending decisions
+-- Closed (27 Nov): Private DNS keeps its own tile at its own points next to the VPN tile's combined gain. No change.
++Samsung S8: both Private DNS settings are unset, Samsung shows Off, the app scores Automatic (−3). Keep that, or add a Samsung-only rule (unset counts as Off on Samsung phones)?
+ 
+ ## Next step for chat
+-Start v1.6 run 5 (Private DNS partial).
++Decide the Samsung unset case; then Cursor reviews round 1 of runs 5, 6 and 9, and merges.
+ 
+ ## Unapplied ROADMAP UPDATE blocks
+ None
 diff --git a/STATE.md b/STATE.md
-index d7d986c..f13ba15 100644
+index d7d986c..ed59b57 100644
 --- a/STATE.md
 +++ b/STATE.md
-@@ -110,6 +110,16 @@ It is the real guard. The allow and deny lists are a convenience.
+@@ -110,6 +110,26 @@ It is the real guard. The allow and deny lists are a convenience.
  
  ## Runs
  
@@ -15,6 +72,16 @@ index d7d986c..f13ba15 100644
 +- [x] S8 (installed sha256 = `971fd50c…`): Samsung stores Off → `off`, Automatic → `opportunistic`, provider → `hostname` + specifier (kept when switching back to Automatic); Automatic → row −3, tile +3; Open Private DNS → "Verbindungen" (Connections), highlight ignored, no toast; provider set → tile gone, VPN +7. Snackbar not captured on the S8 (Android 9 ignores the timeout setting); same code path as the Pixel 8. Restored to unset; crash buffer empty.
 +- [x] Found (Oliver's call, call 16): on the S8 an unset `private_dns_mode` shows as **Off** in Samsung's settings, while the app scores it as Automatic (−3); `private_dns_default_mode` is unset on both phones, so it can't tell them apart. Built call 16's default (always partial).
 +- [x] Screens: Dashboard shots (Device Information card) deleted; the Wi-Fi name is painted out of `p8-06` and `s8-04`. The first device-verify pass failed to install: my shell had drifted into a source folder and the agent started there; rerun from the repo root.
++
++### 2026-12-06 — v1.6 run 5 follow-up: Samsung Private DNS default mode (`feat/private-dns-partial`, risky: scoring; S8)
++
++- [x] Inbox: Oliver's ROADMAP UPDATE (pasted): DONE "Samsung Private DNS" decision applied; STATE line (agent file copied) ticked on `chore/install-device-verify-rules-dec`, which commits his copy off `master` and deletes the proposal (not merged; Oliver merges).
++- [x] S8 read (read-only): `private_dns_mode` `null`, `private_dns_default_mode` `null`, `private_dns_specifier` `null`. `dumpsys connectivity`: active Wi-Fi `UsePrivateDns: false`, no mode line, so off and Automatic-not-in-use can't be told apart; `dumpsys dnsresolver` doesn't exist on Android 9.
++- [x] Built Oliver's decision: an unset mode takes `private_dns_default_mode` when the phone sets one (read only then); both unset → Automatic −3; a set mode ignores the default; the VPN rule still covers it.
++- [x] Tests first: 6 new in `PrivateDnsPartialTest`; on the skeleton 2 failed (unset + default off, and its VPN case); the other 4 pin behaviour that already held. After: 377 tests, 0 failures. Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun`, `assembleDebug --rerun-tasks` pass (APK `594da22f…`, 13:31).
++- [x] S8 recheck (installed sha256 = APK `594da22f…`): row "Automatic: encrypted only on networks that support it" −3, Quick Win +3 (`s8-10`); Samsung's Private DNS dialog has **Aus (Off)** selected (`s8-11`); keys still `null`. So the app still doesn't match Samsung's page on this S8: with both keys unset, Oliver's rule gives Automatic. Needs Oliver's call (Samsung-only rule or keep). Crash buffer empty; settings unchanged; S8 on its home screen.
++- [x] Found: on the S8 "Open Private DNS" lands on Verbindungen, two taps from the Private DNS dialog (known since run 5; the steps mention "More connection settings").
++- [x] Screens checked by eye: `p8-06` and `s8-04` show no Wi-Fi name; `s8-10`, `s8-11` new, no identifiers. Review files regenerated; the change added to `-prompt-1.md` (context + invariant 11).
 +
  ### 2026-12-06 — long unattended run, step 0: repo rules of 29 Nov (`chore/repo-rules-29-nov`, docs only)
  
@@ -164,7 +231,7 @@ index 63d61ac..f0aa295 100644
          title = R.string.quick_win_disable_developer_options_title,
          description = R.string.quick_win_disable_developer_options_description,
 diff --git a/app/src/main/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityChecker.kt b/app/src/main/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityChecker.kt
-index 3fbf81b..19daaec 100644
+index 3fbf81b..e1387ed 100644
 --- a/app/src/main/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityChecker.kt
 +++ b/app/src/main/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityChecker.kt
 @@ -65,19 +65,13 @@ class NetworkSecurityChecker(private val context: Context) {
@@ -192,7 +259,7 @@ index 3fbf81b..19daaec 100644
              } else {
                  // Private DNS not available before Android 9
                  PrivacyIssue(
-@@ -93,41 +87,84 @@ class NetworkSecurityChecker(private val context: Context) {
+@@ -93,41 +87,89 @@ class NetworkSecurityChecker(private val context: Context) {
      }
  
      /**
@@ -201,9 +268,7 @@ index 3fbf81b..19daaec 100644
 +     * The Private DNS result for the setting, with the VPN rule on top (Oliver's call 4): an
 +     * active VPN tunnels DNS through its encrypted connection, so a failing or partial setting
 +     * passes while one is up. [vpnActive] is asked only when the setting doesn't pass.
-      */
--    internal fun privateDnsIssueForMode(privateDnsMode: String?, hostname: String?): PrivacyIssue =
--        when (privateDnsMode) {
++     */
 +    internal fun privateDnsIssue(
 +        privateDnsMode: String?,
 +        hostname: String?,
@@ -232,7 +297,9 @@ index 3fbf81b..19daaec 100644
 +     * An unset mode first takes the phone's own default, private_dns_default_mode, when it sets
 +     * one (Oliver, 6 Dec), so the result matches what the phone's settings show; only when both
 +     * are unset is it Automatic.
-+     */
+      */
+-    internal fun privateDnsIssueForMode(privateDnsMode: String?, hostname: String?): PrivacyIssue =
+-        when (privateDnsMode) {
 +    internal fun privateDnsIssueForMode(privateDnsMode: String?, hostname: String?, defaultMode: String? = null): PrivacyIssue {
 +        if (privateDnsMode == null && defaultMode != null) {
 +            val issue = privateDnsIssueForMode(defaultMode, hostname)
@@ -266,7 +333,12 @@ index 3fbf81b..19daaec 100644
 +                isSecure = false,
 +                isPartial = true,
 +                customPointDeduction = PrivacyCheck.PRIVATE_DNS.partialDeduction,
-+                currentStatus = context.getString(R.string.status_private_dns_automatic),
++                // Both keys unset: the phone doesn't state its mode, and some (Samsung) show Off
++                currentStatus = if (privateDnsMode == null) {
++                    context.getString(R.string.status_private_dns_unset)
++                } else {
++                    context.getString(R.string.status_private_dns_automatic)
++                },
 +                technicalDetails = if (privateDnsMode == null) {
 +                    "private_dns_mode not set: Android's default, Automatic (opportunistic)"
 +                } else {
@@ -334,21 +406,22 @@ index 774b0ad..9b8414b 100644
              ActionType.SECURITY_SETTINGS -> listOf(security, settings)
              ActionType.APP_MANAGEMENT_SETTINGS -> listOf(
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index bf6c2bc..219737b 100644
+index bf6c2bc..c61c8e5 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
-@@ -136,6 +136,10 @@
+@@ -136,6 +136,11 @@
      <string name="status_screen_lock_unknown">Cannot detect — verify Screen lock in Settings</string>
      <string name="status_vpn_unknown">Cannot detect — verify VPN in Settings</string>
      <string name="status_private_dns_unknown">Cannot detect — verify Private DNS in Settings</string>
 +    <string name="fmt_status_private_dns_provider_set">Provider set: %1$s</string>
 +    <string name="status_private_dns_no_provider">Hostname mode with no provider</string>
 +    <string name="status_private_dns_automatic">Automatic: encrypted only on networks that support it</string>
++    <string name="status_private_dns_unset">Not set on this phone. Android\'s default is Automatic; some phones show this as Off.</string>
 +    <string name="status_private_dns_off">Off</string>
      <string name="status_usb_debugging_unknown">Cannot detect — verify in Settings > System > Developer options</string>
      <string name="status_developer_options_unknown">Cannot detect — verify in Settings > System > Developer options</string>
      <string name="status_developer_settings_redacted">Android hides this setting from apps. Check it in Settings > System > Developer options. If the phone is connected to a computer by USB, a rescan can detect it.</string>
-@@ -512,9 +516,16 @@
+@@ -512,9 +517,16 @@
      <string name="quick_win_enable_private_dns_title">Enable Private DNS</string>
      <string name="quick_win_enable_private_dns_description">Blocks tracking and malicious domains at network level</string>
      <string name="quick_win_enable_private_dns_time">1 minute</string>
@@ -367,7 +440,7 @@ index bf6c2bc..219737b 100644
  
      <!-- ============================================================ -->
      <!-- QUICK WIN TYPES — DISABLE DEVELOPER OPTIONS -->
-@@ -902,6 +913,8 @@
+@@ -902,6 +914,8 @@
      <!-- DETAILS > CHECKS: HEADER + BREAKDOWN VIEW -->
      <!-- ============================================================ -->
      <string name="fmt_deduction_chip">−%d</string>
@@ -378,10 +451,10 @@ index bf6c2bc..219737b 100644
      <string name="label_details_view_checks">Show checks list</string>
 diff --git a/app/src/test/java/com/techtrest/privamatic/data/PrivateDnsPartialTest.kt b/app/src/test/java/com/techtrest/privamatic/data/PrivateDnsPartialTest.kt
 new file mode 100644
-index 0000000..d74368e
+index 0000000..13137c4
 --- /dev/null
 +++ b/app/src/test/java/com/techtrest/privamatic/data/PrivateDnsPartialTest.kt
-@@ -0,0 +1,287 @@
+@@ -0,0 +1,300 @@
 +package com.techtrest.privamatic.data
 +
 +import android.content.Context
@@ -415,6 +488,7 @@ index 0000000..d74368e
 +        const val PROVIDER_SET = "Provider set: dns.quad9.net"
 +        const val NO_PROVIDER = "Hostname mode with no provider"
 +        const val AUTOMATIC = "Automatic: encrypted only on networks that support it"
++        const val UNSET = "Not set on this phone. Android's default is Automatic; some phones show this as Off."
 +        const val OFF = "Off"
 +        const val UNKNOWN = "Cannot detect — verify Private DNS in Settings"
 +    }
@@ -424,6 +498,7 @@ index 0000000..d74368e
 +        `when`(it.getString(R.string.status_private_dns_no_provider)).thenReturn(NO_PROVIDER)
 +        `when`(it.getString(R.string.status_private_dns_automatic)).thenReturn(AUTOMATIC)
 +        `when`(it.getString(R.string.status_private_dns_off)).thenReturn(OFF)
++        `when`(it.getString(R.string.status_private_dns_unset)).thenReturn(UNSET)
 +        `when`(it.getString(R.string.status_private_dns_unknown)).thenReturn(UNKNOWN)
 +    }
 +
@@ -470,7 +545,7 @@ index 0000000..d74368e
 +        assertFalse(issue.isSecure)
 +        assertTrue(issue.isPartial)
 +        assertEquals(3, issue.pointDeduction)
-+        assertEquals(AUTOMATIC, issue.currentStatus)
++        assertEquals("says the phone doesn't state its mode (Oliver, 6 Dec)", UNSET, issue.currentStatus)
 +    }
 +
 +    @Test
@@ -519,7 +594,18 @@ index 0000000..d74368e
 +        val issue = unsetWithDefault(null)
 +        assertTrue(issue.isPartial)
 +        assertEquals(3, issue.pointDeduction)
-+        assertEquals(AUTOMATIC, issue.currentStatus)
++        assertEquals(UNSET, issue.currentStatus)
++    }
++
++    @Test
++    fun `only both unset gets the not-set text`() {
++        val others = listOf(
++            mode("opportunistic"), mode("off"), mode("hostname", "dns.quad9.net"), mode("hostname", ""),
++            unsetWithDefault("opportunistic"), unsetWithDefault("off")
++        )
++        for (issue in others) assertFalse(issue.technicalDetails, issue.currentStatus == UNSET)
++        assertEquals(AUTOMATIC, unsetWithDefault("opportunistic").currentStatus)
++        assertEquals(OFF, unsetWithDefault("off").currentStatus)
 +    }
 +
 +    @Test
@@ -670,21 +756,22 @@ index 0000000..d74368e
 +    }
 +}
 diff --git a/app/src/test/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityCheckerTest.kt b/app/src/test/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityCheckerTest.kt
-index 880efb8..f00584c 100644
+index 880efb8..3bc7ae3 100644
 --- a/app/src/test/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityCheckerTest.kt
 +++ b/app/src/test/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityCheckerTest.kt
-@@ -39,6 +39,10 @@ class NetworkSecurityCheckerTest {
+@@ -39,6 +39,11 @@ class NetworkSecurityCheckerTest {
      private fun context(): Context = mock(Context::class.java).also {
          `when`(it.getString(R.string.status_vpn_unknown)).thenReturn(VPN_UNKNOWN)
          `when`(it.getString(R.string.status_private_dns_unknown)).thenReturn(DNS_UNKNOWN)
 +        `when`(it.getString(R.string.status_private_dns_automatic)).thenReturn("Automatic")
 +        `when`(it.getString(R.string.status_private_dns_off)).thenReturn("Off")
++        `when`(it.getString(R.string.status_private_dns_unset)).thenReturn("Not set")
 +        `when`(it.getString(R.string.status_private_dns_no_provider)).thenReturn("No provider")
 +        `when`(it.getString(R.string.fmt_status_private_dns_provider_set, "dns.quad9.net")).thenReturn("Provider set")
          `when`(it.getString(R.string.status_ad_id_not_verified)).thenReturn(AD_ID_NOT_VERIFIED)
          `when`(it.getString(R.string.status_ad_id_not_applicable)).thenReturn(AD_ID_NOT_APPLICABLE)
          `when`(it.getString(R.string.status_ad_id_not_applicable_microg)).thenReturn(AD_ID_MICROG)
-@@ -83,10 +87,11 @@ class NetworkSecurityCheckerTest {
+@@ -83,10 +88,11 @@ class NetworkSecurityCheckerTest {
      }
  
      @Test
@@ -723,794 +810,3 @@ index 90f8aa5..dac620b 100644
  
  **v1.6.1 notes — draft for Oliver** (agreed in the v1.6.1 release run; the two lines moved from the v1.6 draft)
  1. "Your score's change now sits under the score as ↑6 today, with the same words on the widget."
-diff --git a/docs/reviews/feat-private-dns-partial-prompt-1.md b/docs/reviews/feat-private-dns-partial-prompt-1.md
-new file mode 100644
-index 0000000..626fd3b
---- /dev/null
-+++ b/docs/reviews/feat-private-dns-partial-prompt-1.md
-@@ -0,0 +1,43 @@
-+Review docs/reviews/<branch>.diff at the Privamatic repo root (offline Android
-+privacy auditing app, Kotlin/Compose, master..feat/private-dns-partial: Private DNS on Automatic or unset
-+now costs 3 of its 6 pts, with its own Quick Win "Set a Private DNS provider";
-+both Private DNS Quick Wins open network settings at the Private DNS row). You can't run git, Gradle or tests in this workspace. Read only the
-+files this diff touches, and only the functions around the changed lines —
-+don't explore the rest of the repo. Skip strings.xml, fastlane metadata, tests
-+and screenshots unless they are the point of the run. If you need more than
-+~10 files, stop and say which and why.
-+
-+Don't fix anything. List findings ranked by severity (High / Medium / Low)
-+with file:line, a concrete failure scenario, and your confidence.
-+
-+Context: first review. Risky run (scoring). The S8 (Samsung, Android 9) shows an
-+unset private_dns_mode as Off in its own settings; the app scores unset as
-+Automatic (−3) by design (spec call 16), so don't report that alone.
-+
-+Standing invariants — check that each holds on every path this diff touches:
-+1. Offline: no INTERNET permission, no network calls, no new dependency that
-+   can reach the network.
-+2. User data never leaves the device: score history (Room), the trusted list
-+   and settings are excluded from cloud backup and device transfer, in both
-+   data_extraction_rules.xml (Android 12+) and the legacy backup rules.
-+3. Room: every schema change bumps the version and ships a migration; no
-+   destructive fallback; existing score history survives an upgrade.
-+4. Scoring: the PrivacyCheck enum is the single source of truth for
-+   deductions; trust math goes through PrivacyCheck.cappedDeductionFor();
-+   no score logic elsewhere.
-+5. Detection: a disabled app still returns ApplicationInfo — check
-+   appInfo.enabled before treating a package as active.
-+6. All user-facing text comes from strings.xml.
-+7. Release builds stay unsigned (signingConfig = null) for F-Droid.
-+
-+Run-specific invariants:
-+8. The score only changes where the spec says: only Private DNS on Automatic
-+   or unset moves (−6 → −3); a provider still passes, Off and a hostname
-+   mode without a provider still cost 6, an active VPN still passes it, and
-+   no other check's points change.
-+9. Every gain shown equals what the scan deducted: the Private DNS Quick Win
-+   shows +3 for Automatic and +6 for Off, the VPN Quick Win's "includes
-+   Private DNS" adds exactly the Private DNS deduction, and the fixed
-+   snackbar reports the same number.
-+10. Judged by the setting, not the network: no new permission, no network
-+    probe, no new system API beyond Settings.Global reads already used.
-diff --git a/docs/reviews/feat-private-dns-partial.diff b/docs/reviews/feat-private-dns-partial.diff
-new file mode 100644
-index 0000000..bfa8a2c
---- /dev/null
-+++ b/docs/reviews/feat-private-dns-partial.diff
-@@ -0,0 +1,652 @@
-+diff --git a/STATE.md b/STATE.md
-+index d7d986c..f13ba15 100644
-+--- a/STATE.md
-++++ b/STATE.md
-+@@ -110,6 +110,16 @@ It is the real guard. The allow and deny lists are a convenience.
-+ 
-+ ## Runs
-+ 
-++### 2026-12-06 — v1.6 run 5: Private DNS partial (`feat/private-dns-partial`, risky: scoring; Pixel 8 and S8)
-++
-++- [x] Built per spec 4.3 and calls 4, 5, 16: unset or `opportunistic` → partial −3 (`PrivacyCheck.partialDeduction` = 6 / 2, derived); `off` or hostname without provider → −6; provider set → pass; an active VPN passes all (call 4); judged by the setting only, no new permission, no re-baseline (call 5). Quick Win "Set a Private DNS provider" +3 (Automatic) beside "Enable Private DNS" +6 (off); both open network settings with the Private DNS row highlighted (`PRIVATE_DNS_SETTINGS`). The "lookups are sent unencrypted" tip skips a partial result. Scoring System: "−6 (Automatic −3)". Statuses moved to strings.xml. What's new line 3 drafted in spec 4.9.
-++- [x] Tests first: 23 new (`PrivateDnsPartialTest`), 14 failed on the skeleton (e.g. Automatic score `expected:<97> but was:<100>`, VPN gain `expected:<10> but was:<7>`); after: 372 tests, 0 failures. Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun`, `assembleDebug --rerun-tasks` pass (APK `971fd50c…`, 12:08).
-++- [x] Own diff review against `master`: no blocking problems; snapshots store per-check points (a partial 3 is stored as 3); trust, history, widget code untouched.
-++- [x] Pixel 8 (device-verify, installed sha256 = APK `971fd50c…`; screens `docs/screens/private-dns/p8-*`): unset → row "Automatic: encrypted only on networks that support it" −3, tile Private DNS +3, VPN +10 "Includes Private DNS (+3)"; Open Private DNS → Network and Internet with the Private DNS row highlighted, no toast; provider set by the steps → tile gone, VPN +7, row "Provider set: dns.quad9.net"; snackbar "Private DNS fixed · +3 pts · Score 48" (seen on a retry with the accessibility timeout at 30 s, `p8-r02`; the 4 s snackbar was missed by the first pass); off → "Off" −6, Enable Private DNS +6, VPN +13, snackbar "Private DNS · −6 pts · Score 42"; Scoring System "−6 (Automatic −3)"; Dashboard "Privacy Change ↓3 pts" (spec edge case). Crash buffer empty. Restored: Private DNS and the timeout unset, as found.
-++- [x] S8 (installed sha256 = `971fd50c…`): Samsung stores Off → `off`, Automatic → `opportunistic`, provider → `hostname` + specifier (kept when switching back to Automatic); Automatic → row −3, tile +3; Open Private DNS → "Verbindungen" (Connections), highlight ignored, no toast; provider set → tile gone, VPN +7. Snackbar not captured on the S8 (Android 9 ignores the timeout setting); same code path as the Pixel 8. Restored to unset; crash buffer empty.
-++- [x] Found (Oliver's call, call 16): on the S8 an unset `private_dns_mode` shows as **Off** in Samsung's settings, while the app scores it as Automatic (−3); `private_dns_default_mode` is unset on both phones, so it can't tell them apart. Built call 16's default (always partial).
-++- [x] Screens: Dashboard shots (Device Information card) deleted; the Wi-Fi name is painted out of `p8-06` and `s8-04`. The first device-verify pass failed to install: my shell had drifted into a source folder and the agent started there; rerun from the repo root.
-++
-+ ### 2026-12-06 — long unattended run, step 0: repo rules of 29 Nov (`chore/repo-rules-29-nov`, docs only)
-+ 
-+ - [x] Inbox: one ROADMAP UPDATE block (29 Nov, also pasted by Oliver): three ADD Next lines applied to ROADMAP.md, block removed. "Push master with the feat/fix-list merge" ticked: `origin/master` is at `31f6820`.
-+diff --git a/app/src/main/java/com/techtrest/privamatic/data/PrivacyTipSelector.kt b/app/src/main/java/com/techtrest/privamatic/data/PrivacyTipSelector.kt
-+index 20943e1..3f6c498 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/data/PrivacyTipSelector.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/data/PrivacyTipSelector.kt
-+@@ -34,19 +34,7 @@ object PrivacyTipSelector {
-+         recentlyShownIds: Set<String>,
-+         excludeId: String? = null
-+     ): PrivacyTip? {
-+-        val insecureChecks = privacyScore.issues
-+-            .filter { !it.isSecure }
-+-            .map { it.check }
-+-            .toSet()
-+-
-+-        val secureChecks = privacyScore.issues
-+-            .filter { it.isSecure }
-+-            .map { it.check }
-+-            .toSet()
-+-
-+-        val allEligible = PrivacyTips.all.filter { tip ->
-+-            isTipEligible(tip, insecureChecks, secureChecks)
-+-        }
-++        val allEligible = eligibleTips(privacyScore)
-+ 
-+         // Drop the tip already on screen, unless it is the only thing we could show
-+         val eligible = allEligible.filterNot { it.id == excludeId }
-+@@ -61,6 +49,25 @@ object PrivacyTipSelector {
-+         return pickWeighted(eligible)
-+     }
-+ 
-++    /** Every tip that fits [privacyScore], before weighting and the recently-shown window. */
-++    internal fun eligibleTips(privacyScore: PrivacyScore): List<PrivacyTip> {
-++        // A partial result (Private DNS on Automatic) is neither missing nor done, so neither
-++        // its "missing setting" tips nor its reinforcing ones apply
-++        val insecureChecks = privacyScore.issues
-++            .filter { !it.isSecure && !it.isPartial }
-++            .map { it.check }
-++            .toSet()
-++
-++        val secureChecks = privacyScore.issues
-++            .filter { it.isSecure }
-++            .map { it.check }
-++            .toSet()
-++
-++        return PrivacyTips.all.filter { tip ->
-++            isTipEligible(tip, insecureChecks, secureChecks)
-++        }
-++    }
-++
-+     /**
-+      * Check whether a tip is eligible given the current posture.
-+      */
-+diff --git a/app/src/main/java/com/techtrest/privamatic/data/QuickWinsDetector.kt b/app/src/main/java/com/techtrest/privamatic/data/QuickWinsDetector.kt
-+index e4c3906..7634d4a 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/data/QuickWinsDetector.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/data/QuickWinsDetector.kt
-+@@ -178,11 +178,12 @@ object QuickWinsDetector {
-+         } else null
-+     }
-+ 
-++    /** Automatic (partial) asks for a provider; off or no provider asks to turn it on (spec 4.3). */
-+     private fun checkPrivateDns(privacyScore: PrivacyScore): QuickWin? {
-+         val issue = privacyScore.issues.find { it.check == PrivacyCheck.PRIVATE_DNS }
-+         return if (issue != null && !issue.isSecure) {
-+             QuickWin(
-+-                type = QuickWinType.ENABLE_PRIVATE_DNS,
-++                type = if (issue.isPartial) QuickWinType.SET_PRIVATE_DNS_PROVIDER else QuickWinType.ENABLE_PRIVATE_DNS,
-+                 relatedIssue = issue
-+             )
-+         } else null
-+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/ActionType.kt b/app/src/main/java/com/techtrest/privamatic/data/model/ActionType.kt
-+index b1acda7..336d93a 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/data/model/ActionType.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/data/model/ActionType.kt
-+@@ -20,5 +20,6 @@ enum class ActionType {
-+     BIOMETRIC_ENROLL,
-+     VPN_SETTINGS,
-+     LOCATION_PERMISSIONS,
-+-    SYSTEM_UPDATE
-++    SYSTEM_UPDATE,
-++    PRIVATE_DNS_SETTINGS
-+ }
-+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyCheck.kt b/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyCheck.kt
-+index 38e3eeb..2019500 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyCheck.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyCheck.kt
-+@@ -472,4 +472,11 @@ enum class PrivacyCheck(
-+         val total = count * pointDeduction
-+         return maxDeduction?.let { minOf(total, it) } ?: total
-+     }
-++
-++    /**
-++     * What a half-way setting costs: half of [pointDeduction] (Private DNS on Automatic,
-++     * 6 / 2 = 3; Oliver, 23 Nov). Derived, so the enum stays the only points table.
-++     */
-++    val partialDeduction: Int
-++        get() = pointDeduction / 2
-+ }
-+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyIssue.kt b/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyIssue.kt
-+index 265f59c..5ff086c 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyIssue.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyIssue.kt
-+@@ -19,7 +19,13 @@ data class PrivacyIssue(
-+      */
-+     val isUnknown: Boolean = false,
-+     /** The detected app's display name, for checks that report one (default apps). */
-+-    val appName: String? = null
-++    val appName: String? = null,
-++    /**
-++     * Half-way setting that costs [PrivacyCheck.partialDeduction] (Private DNS on Automatic,
-++     * spec 4.3). A partial issue is isSecure = false: it shows as a failing row and counts
-++     * as an issue, but the tips for a missing setting don't apply to it.
-++     */
-++    val isPartial: Boolean = false
-+ ) {
-+     val pointDeduction: Int
-+         get() = if (isSecure) 0 else (customPointDeduction ?: check.pointDeduction)
-+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/QuickWin.kt b/app/src/main/java/com/techtrest/privamatic/data/model/QuickWin.kt
-+index 63d61ac..f0aa295 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/data/model/QuickWin.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/data/model/QuickWin.kt
-+@@ -149,11 +149,22 @@ enum class QuickWinType(
-+         description = R.string.quick_win_enable_private_dns_description,
-+         timeEstimate = "1 minute",
-+         icon = Icons.Default.Language,
-+-        actionType = ActionType.NETWORK_SETTINGS,
-++        actionType = ActionType.PRIVATE_DNS_SETTINGS,
-+         actionLabel = R.string.quick_win_enable_private_dns_action,
-+         instructions = R.string.quick_win_enable_private_dns_instructions
-+     ),
-+ 
-++    /** Private DNS on Automatic: half its points (spec 4.3). */
-++    SET_PRIVATE_DNS_PROVIDER(
-++        title = R.string.quick_win_set_private_dns_provider_title,
-++        description = R.string.quick_win_set_private_dns_provider_description,
-++        timeEstimate = "1 minute",
-++        icon = Icons.Default.Language,
-++        actionType = ActionType.PRIVATE_DNS_SETTINGS,
-++        actionLabel = R.string.quick_win_set_private_dns_provider_action,
-++        instructions = R.string.quick_win_set_private_dns_provider_instructions
-++    ),
-++
-+     DISABLE_DEVELOPER_OPTIONS(
-+         title = R.string.quick_win_disable_developer_options_title,
-+         description = R.string.quick_win_disable_developer_options_description,
-+diff --git a/app/src/main/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityChecker.kt b/app/src/main/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityChecker.kt
-+index 3fbf81b..3de6819 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityChecker.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityChecker.kt
-+@@ -65,19 +65,7 @@ class NetworkSecurityChecker(private val context: Context) {
-+                     context.contentResolver,
-+                     "private_dns_specifier"
-+                 )
-+-                val rawIssue = privateDnsIssueForMode(privateDnsMode, hostname)
-+-
-+-                // VPN tunnels DNS through the encrypted connection — don't penalise if VPN is active
-+-                if (!rawIssue.isSecure && isVpnActive()) {
-+-                    PrivacyIssue(
-+-                        check = PrivacyCheck.PRIVATE_DNS,
-+-                        isSecure = true,
-+-                        currentStatus = "VPN active — DNS handled by VPN",
-+-                        technicalDetails = "Private DNS is not configured, but an active VPN handles DNS routing"
-+-                    )
-+-                } else {
-+-                    rawIssue
-+-                }
-++                privateDnsIssue(privateDnsMode, hostname, vpnActive = { isVpnActive() })
-+             } else {
-+                 // Private DNS not available before Android 9
-+                 PrivacyIssue(
-+@@ -93,8 +81,29 @@ class NetworkSecurityChecker(private val context: Context) {
-+     }
-+ 
-+     /**
-+-     * Maps the private_dns_mode setting to a result. AOSP defines only "off",
-+-     * "opportunistic" and "hostname"; unset means the opportunistic default.
-++     * The Private DNS result for the setting, with the VPN rule on top (Oliver's call 4): an
-++     * active VPN tunnels DNS through its encrypted connection, so a failing or partial setting
-++     * passes while one is up. [vpnActive] is asked only when the setting doesn't pass.
-++     */
-++    internal fun privateDnsIssue(privateDnsMode: String?, hostname: String?, vpnActive: () -> Boolean): PrivacyIssue {
-++        val rawIssue = privateDnsIssueForMode(privateDnsMode, hostname)
-++        return if (!rawIssue.isSecure && vpnActive()) {
-++            PrivacyIssue(
-++                check = PrivacyCheck.PRIVATE_DNS,
-++                isSecure = true,
-++                currentStatus = "VPN active — DNS handled by VPN",
-++                technicalDetails = "Private DNS is not configured, but an active VPN handles DNS routing"
-++            )
-++        } else {
-++            rawIssue
-++        }
-++    }
-++
-++    /**
-++     * Maps the private_dns_mode setting to a result (spec 4.3, Oliver 23 Nov). AOSP defines only
-++     * "off", "opportunistic" and "hostname"; unset means Android's default, Automatic (call 16).
-++     * Automatic costs half the points: it encrypts only on networks that support it and silently
-++     * falls back otherwise. Judged by the setting only, never by the current network.
-+      */
-+     internal fun privateDnsIssueForMode(privateDnsMode: String?, hostname: String?): PrivacyIssue =
-+         when (privateDnsMode) {
-+@@ -102,27 +111,33 @@ class NetworkSecurityChecker(private val context: Context) {
-+                 PrivacyIssue(
-+                     check = PrivacyCheck.PRIVATE_DNS,
-+                     isSecure = true,
-+-                    currentStatus = "Custom hostname configured",
-++                    currentStatus = context.getString(R.string.fmt_status_private_dns_provider_set, hostname),
-+                     technicalDetails = "Hostname: $hostname"
-+                 )
-+             } else {
-+                 PrivacyIssue(
-+                     check = PrivacyCheck.PRIVATE_DNS,
-+                     isSecure = false,
-+-                    currentStatus = "Hostname mode set but no hostname configured",
-++                    currentStatus = context.getString(R.string.status_private_dns_no_provider),
-+                     technicalDetails = "Hostname mode is active but no hostname is provided"
-+                 )
-+             }
-+             "opportunistic", null -> PrivacyIssue(
-+                 check = PrivacyCheck.PRIVATE_DNS,
-+-                isSecure = true,
-+-                currentStatus = "Automatic mode (opportunistic)",
-+-                technicalDetails = "Automatic mode"
-++                isSecure = false,
-++                isPartial = true,
-++                customPointDeduction = PrivacyCheck.PRIVATE_DNS.partialDeduction,
-++                currentStatus = context.getString(R.string.status_private_dns_automatic),
-++                technicalDetails = if (privateDnsMode == null) {
-++                    "private_dns_mode not set: Android's default, Automatic (opportunistic)"
-++                } else {
-++                    "private_dns_mode: opportunistic"
-++                }
-+             )
-+             "off" -> PrivacyIssue(
-+                 check = PrivacyCheck.PRIVATE_DNS,
-+                 isSecure = false,
-+-                currentStatus = "Not configured",
-++                currentStatus = context.getString(R.string.status_private_dns_off),
-+                 technicalDetails = "Disabled"
-+             )
-+             // A value outside the AOSP set: the real mode can't be read, so it is unknown
-+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/screens/ActionsScreen.kt b/app/src/main/java/com/techtrest/privamatic/ui/screens/ActionsScreen.kt
-+index e3f4f0f..acdc6ee 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/ui/screens/ActionsScreen.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/ui/screens/ActionsScreen.kt
-+@@ -366,6 +366,7 @@ private fun QuickWinCompactTile(
-+         QuickWinType.DISABLE_WIFI_SCANNING -> stringResource(R.string.quick_win_disable_wifi_scanning_short)
-+         QuickWinType.DISABLE_ADVERTISING_ID -> stringResource(R.string.quick_win_disable_advertising_id_short)
-+         QuickWinType.ENABLE_PRIVATE_DNS -> stringResource(R.string.quick_win_enable_private_dns_short)
-++        QuickWinType.SET_PRIVATE_DNS_PROVIDER -> stringResource(R.string.quick_win_set_private_dns_provider_short)
-+         QuickWinType.DISABLE_DEVELOPER_OPTIONS -> stringResource(R.string.quick_win_disable_developer_options_short)
-+         QuickWinType.REPLACE_BROWSER -> quickWin.currentAppName ?: stringResource(R.string.quick_win_replace_browser_short)
-+         QuickWinType.REPLACE_KEYBOARD -> quickWin.currentAppName ?: stringResource(R.string.quick_win_replace_keyboard_short)
-+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/screens/ScoringSystemScreen.kt b/app/src/main/java/com/techtrest/privamatic/ui/screens/ScoringSystemScreen.kt
-+index 58c38b2..b9cf261 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/ui/screens/ScoringSystemScreen.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/ui/screens/ScoringSystemScreen.kt
-+@@ -239,7 +239,12 @@ private fun CheckPointRow(
-+             color = MaterialTheme.colorScheme.surfaceVariant
-+         ) {
-+             Text(
-+-                text = stringResource(R.string.fmt_deduction_chip, check.pointDeduction),
-++                // Private DNS also has a partial value (Automatic, spec 4.3): "−6 (Automatic −3)"
-++                text = if (check == PrivacyCheck.PRIVATE_DNS) {
-++                    stringResource(R.string.fmt_deduction_chip_partial, check.pointDeduction, check.partialDeduction)
-++                } else {
-++                    stringResource(R.string.fmt_deduction_chip, check.pointDeduction)
-++                },
-+                 style = MaterialTheme.typography.labelSmall,
-+                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-+                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/utils/IntentHelper.kt b/app/src/main/java/com/techtrest/privamatic/ui/utils/IntentHelper.kt
-+index 774b0ad..9b8414b 100644
-+--- a/app/src/main/java/com/techtrest/privamatic/ui/utils/IntentHelper.kt
-++++ b/app/src/main/java/com/techtrest/privamatic/ui/utils/IntentHelper.kt
-+@@ -117,6 +117,11 @@ object IntentHelper {
-+             )
-+             ActionType.PRIVACY_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_PRIVACY_SETTINGS), settings)
-+             ActionType.NETWORK_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS), settings)
-++            // No Private DNS action exists: network settings with its row highlighted (spec 5)
-++            ActionType.PRIVATE_DNS_SETTINGS -> listOf(
-++                SettingsTarget(Settings.ACTION_WIRELESS_SETTINGS, highlightKey = "private_dns_settings"),
-++                settings
-++            )
-+             ActionType.LOCATION_SETTINGS -> listOf(SettingsTarget(Settings.ACTION_LOCATION_SOURCE_SETTINGS), settings)
-+             ActionType.SECURITY_SETTINGS -> listOf(security, settings)
-+             ActionType.APP_MANAGEMENT_SETTINGS -> listOf(
-+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-+index bf6c2bc..219737b 100644
-+--- a/app/src/main/res/values/strings.xml
-++++ b/app/src/main/res/values/strings.xml
-+@@ -136,6 +136,10 @@
-+     <string name="status_screen_lock_unknown">Cannot detect — verify Screen lock in Settings</string>
-+     <string name="status_vpn_unknown">Cannot detect — verify VPN in Settings</string>
-+     <string name="status_private_dns_unknown">Cannot detect — verify Private DNS in Settings</string>
-++    <string name="fmt_status_private_dns_provider_set">Provider set: %1$s</string>
-++    <string name="status_private_dns_no_provider">Hostname mode with no provider</string>
-++    <string name="status_private_dns_automatic">Automatic: encrypted only on networks that support it</string>
-++    <string name="status_private_dns_off">Off</string>
-+     <string name="status_usb_debugging_unknown">Cannot detect — verify in Settings > System > Developer options</string>
-+     <string name="status_developer_options_unknown">Cannot detect — verify in Settings > System > Developer options</string>
-+     <string name="status_developer_settings_redacted">Android hides this setting from apps. Check it in Settings > System > Developer options. If the phone is connected to a computer by USB, a rescan can detect it.</string>
-+@@ -512,9 +516,16 @@
-+     <string name="quick_win_enable_private_dns_title">Enable Private DNS</string>
-+     <string name="quick_win_enable_private_dns_description">Blocks tracking and malicious domains at network level</string>
-+     <string name="quick_win_enable_private_dns_time">1 minute</string>
-+-    <string name="quick_win_enable_private_dns_action">Open Network Settings</string>
-++    <string name="quick_win_enable_private_dns_action">Open Private DNS</string>
-+     <string name="quick_win_enable_private_dns_short">Enable Private DNS</string>
-+-    <string name="quick_win_enable_private_dns_instructions">Private DNS blocks tracking and malicious domains at the network level for all apps.\n\nRecommended providers:\n• Quad9 (dns.quad9.net)\n  Privacy-focused, blocks malware, no logging\n\n• AdGuard DNS (dns.adguard-dns.com)\n  Blocks ads and trackers\n\nSteps:\n1. Open Settings app\n2. Go to \'Network &amp; Internet\'\n3. Tap \'Private DNS\'\n4. Select \'Private DNS provider hostname\'\n5. Enter: dns.quad9.net\n6. Tap \'Save\'</string>
-++    <string name="quick_win_enable_private_dns_instructions">Private DNS blocks tracking and malicious domains at the network level for all apps.\n\nRecommended providers:\n• Quad9 (dns.quad9.net)\n  Privacy-focused, blocks malware, no logging\n\n• AdGuard DNS (dns.adguard-dns.com)\n  Blocks ads and trackers\n\nSteps:\n1. Tap \'Open Private DNS\'\n2. Tap \'Private DNS\' (on some phones it\'s under \'More connection settings\')\n3. Choose \'Private DNS provider hostname\'\n4. Enter dns.quad9.net and save\n5. Come back here: Privamatic checks again\n\nSome Wi-Fi networks, such as hotel or work networks, block private DNS. If a network shows no internet, switch back to Automatic while you\'re on it.</string>
-++
-++    <!-- Private DNS on Automatic (partial, spec 4.3) -->
-++    <string name="quick_win_set_private_dns_provider_title">Set a Private DNS provider</string>
-++    <string name="quick_win_set_private_dns_provider_description">Automatic mode encrypts your lookups only when the network supports it, and silently falls back to unencrypted ones when it doesn\'t. Setting a provider makes it always encrypted.</string>
-++    <string name="quick_win_set_private_dns_provider_action">Open Private DNS</string>
-++    <string name="quick_win_set_private_dns_provider_short">Private DNS</string>
-++    <string name="quick_win_set_private_dns_provider_instructions">Steps:\n1. Tap \'Open Private DNS\'\n2. Tap \'Private DNS\' (on some phones it\'s under \'More connection settings\')\n3. Choose \'Private DNS provider hostname\'\n4. Enter dns.quad9.net and save\n5. Come back here: Privamatic checks again\n\nSome Wi-Fi networks, such as hotel or work networks, block private DNS. If a network shows no internet, switch back to Automatic while you\'re on it.</string>
-+ 
-+     <!-- ============================================================ -->
-+     <!-- QUICK WIN TYPES — DISABLE DEVELOPER OPTIONS -->
-+@@ -902,6 +913,8 @@
-+     <!-- DETAILS > CHECKS: HEADER + BREAKDOWN VIEW -->
-+     <!-- ============================================================ -->
-+     <string name="fmt_deduction_chip">−%d</string>
-++    <!-- Scoring System: a check with a partial deduction (Private DNS: −6, Automatic −3) -->
-++    <string name="fmt_deduction_chip_partial">−%1$d (Automatic −%2$d)</string>
-+     <string name="label_breakdown_perfect_score">No deductions — perfect score!</string>
-+     <string name="label_details_view_breakdown">Show score breakdown</string>
-+     <string name="label_details_view_checks">Show checks list</string>
-+diff --git a/app/src/test/java/com/techtrest/privamatic/data/PrivateDnsPartialTest.kt b/app/src/test/java/com/techtrest/privamatic/data/PrivateDnsPartialTest.kt
-+new file mode 100644
-+index 0000000..9ccb136
-+--- /dev/null
-++++ b/app/src/test/java/com/techtrest/privamatic/data/PrivateDnsPartialTest.kt
-+@@ -0,0 +1,241 @@
-++package com.techtrest.privamatic.data
-++
-++import android.content.Context
-++import android.provider.Settings
-++import com.techtrest.privamatic.R
-++import com.techtrest.privamatic.data.model.ActionType
-++import com.techtrest.privamatic.data.model.PrivacyCheck
-++import com.techtrest.privamatic.data.model.PrivacyIssue
-++import com.techtrest.privamatic.data.model.PrivacyScore
-++import com.techtrest.privamatic.data.model.QuickWin
-++import com.techtrest.privamatic.data.model.QuickWinType
-++import com.techtrest.privamatic.data.model.getTrackingIssuesCount
-++import com.techtrest.privamatic.data.scanner.PrivacyScoreCalculator
-++import com.techtrest.privamatic.data.scanner.checks.NetworkSecurityChecker
-++import com.techtrest.privamatic.ui.utils.IntentHelper
-++import org.junit.Assert.assertEquals
-++import org.junit.Assert.assertFalse
-++import org.junit.Assert.assertNull
-++import org.junit.Assert.assertTrue
-++import org.junit.Test
-++import org.mockito.Mockito.mock
-++import org.mockito.Mockito.`when`
-++
-++/**
-++ * v1.6 run 5 (spec docs/decisions/v1.6-fix-to-result.md, 4.3): Private DNS on Automatic or
-++ * unset costs half the check's points (3 of 6), judged by the setting, never by the network.
-++ */
-++class PrivateDnsPartialTest {
-++
-++    private companion object {
-++        const val PROVIDER_SET = "Provider set: dns.quad9.net"
-++        const val NO_PROVIDER = "Hostname mode with no provider"
-++        const val AUTOMATIC = "Automatic: encrypted only on networks that support it"
-++        const val OFF = "Off"
-++        const val UNKNOWN = "Cannot detect — verify Private DNS in Settings"
-++    }
-++
-++    private fun context(): Context = mock(Context::class.java).also {
-++        `when`(it.getString(R.string.fmt_status_private_dns_provider_set, "dns.quad9.net")).thenReturn(PROVIDER_SET)
-++        `when`(it.getString(R.string.status_private_dns_no_provider)).thenReturn(NO_PROVIDER)
-++        `when`(it.getString(R.string.status_private_dns_automatic)).thenReturn(AUTOMATIC)
-++        `when`(it.getString(R.string.status_private_dns_off)).thenReturn(OFF)
-++        `when`(it.getString(R.string.status_private_dns_unknown)).thenReturn(UNKNOWN)
-++    }
-++
-++    private val checker = NetworkSecurityChecker(context())
-++
-++    private fun mode(mode: String?, host: String? = null) = checker.privateDnsIssueForMode(mode, host)
-++
-++    // ===== The table in spec 4.3 =====
-++
-++    @Test
-++    fun `a provider set passes and names it`() {
-++        val issue = mode("hostname", "dns.quad9.net")
-++        assertTrue(issue.isSecure)
-++        assertFalse(issue.isPartial)
-++        assertEquals(0, issue.pointDeduction)
-++        assertEquals(PROVIDER_SET, issue.currentStatus)
-++    }
-++
-++    @Test
-++    fun `hostname mode with no provider fails at 6`() {
-++        for (host in listOf("", null)) {
-++            val issue = mode("hostname", host)
-++            assertFalse(issue.isSecure)
-++            assertFalse(issue.isPartial)
-++            assertFalse(issue.isUnknown)
-++            assertEquals(6, issue.pointDeduction)
-++            assertEquals(NO_PROVIDER, issue.currentStatus)
-++        }
-++    }
-++
-++    @Test
-++    fun `Automatic is partial at 3`() {
-++        val issue = mode("opportunistic")
-++        assertFalse("a partial result is not secure", issue.isSecure)
-++        assertTrue(issue.isPartial)
-++        assertFalse(issue.isUnknown)
-++        assertEquals(3, issue.pointDeduction)
-++        assertEquals(AUTOMATIC, issue.currentStatus)
-++    }
-++
-++    @Test
-++    fun `unset is Android's default, Automatic, so partial at 3 (call 16)`() {
-++        val issue = mode(null)
-++        assertFalse(issue.isSecure)
-++        assertTrue(issue.isPartial)
-++        assertEquals(3, issue.pointDeduction)
-++        assertEquals(AUTOMATIC, issue.currentStatus)
-++    }
-++
-++    @Test
-++    fun `off fails at 6`() {
-++        val issue = mode("off")
-++        assertFalse(issue.isSecure)
-++        assertFalse(issue.isPartial)
-++        assertEquals(6, issue.pointDeduction)
-++        assertEquals(OFF, issue.currentStatus)
-++    }
-++
-++    @Test
-++    fun `any other mode stays unknown at 0`() {
-++        val issue = mode("vendor_mode")
-++        assertTrue(issue.isUnknown)
-++        assertFalse(issue.isPartial)
-++        assertEquals(0, issue.pointDeduction)
-++    }
-++
-++    @Test
-++    fun `the partial value is derived from the enum, not typed again`() {
-++        assertEquals(PrivacyCheck.PRIVATE_DNS.pointDeduction / 2, PrivacyCheck.PRIVATE_DNS.partialDeduction)
-++        assertEquals(3, PrivacyCheck.PRIVATE_DNS.partialDeduction)
-++    }
-++
-++    // ===== VPN rule (call 4) =====
-++
-++    @Test
-++    fun `an active VPN passes Automatic, unset, off and no provider`() {
-++        for ((m, h) in listOf("opportunistic" to null, null to null, "off" to null, "hostname" to "")) {
-++            val issue = checker.privateDnsIssue(m, h, vpnActive = { true })
-++            assertTrue("$m/$h with a VPN", issue.isSecure)
-++            assertEquals(0, issue.pointDeduction)
-++        }
-++    }
-++
-++    @Test
-++    fun `without a VPN Automatic stays partial`() {
-++        val issue = checker.privateDnsIssue("opportunistic", null, vpnActive = { false })
-++        assertTrue(issue.isPartial)
-++        assertEquals(3, issue.pointDeduction)
-++    }
-++
-++    @Test
-++    fun `a provider set doesn't ask about the VPN`() {
-++        val issue = checker.privateDnsIssue("hostname", "dns.quad9.net", vpnActive = { error("not asked") })
-++        assertTrue(issue.isSecure)
-++    }
-++
-++    // ===== Score, Breakdown, counts =====
-++
-++    private fun score(vararg issues: PrivacyIssue): PrivacyScore =
-++        PrivacyScoreCalculator.calculateScore(issues.toList(), 15)
-++
-++    @Test
-++    fun `a partial Private DNS costs 3 in the total and in Breakdown`() {
-++        val s = score(mode("opportunistic"))
-++        assertEquals(97, s.score)
-++        assertEquals(3, s.totalDeductions)
-++        // BreakdownContent lists issues with pointDeduction > 0 at that value
-++        assertEquals(listOf(3), s.issues.filter { it.pointDeduction > 0 }.map { it.pointDeduction })
-++        assertEquals("counted under issues", 1, s.getTrackingIssuesCount())
-++    }
-++
-++    @Test
-++    fun `trust doesn't touch a partial Private DNS`() {
-++        val adjusted = TrustedAppsAdjuster.computeAdjustedScore(score(mode("opportunistic")), setOf("com.example"))
-++        assertEquals(3, adjusted.totalDeductions)
-++    }
-++
-++    // ===== Quick Win =====
-++
-++    private val qwContext: Context = mock(Context::class.java)
-++
-++    private fun wins(vararg issues: PrivacyIssue): List<QuickWin> =
-++        QuickWinsDetector.detectQuickWins(score(*issues), qwContext)
-++
-++    private fun List<QuickWin>.of(type: QuickWinType): QuickWin? = singleOrNull { it.type == type }
-++
-++    private fun vpnOff() = PrivacyIssue(PrivacyCheck.VPN_CONNECTION, isSecure = false, currentStatus = "")
-++
-++    @Test
-++    fun `Automatic offers Set a Private DNS provider at +3`() {
-++        val w = wins(mode("opportunistic"))
-++        assertEquals(3, w.of(QuickWinType.SET_PRIVATE_DNS_PROVIDER)!!.impact)
-++        assertNull(w.of(QuickWinType.ENABLE_PRIVATE_DNS))
-++    }
-++
-++    @Test
-++    fun `off offers Enable Private DNS at +6`() {
-++        val w = wins(mode("off"))
-++        assertEquals(6, w.of(QuickWinType.ENABLE_PRIVATE_DNS)!!.impact)
-++        assertNull(w.of(QuickWinType.SET_PRIVATE_DNS_PROVIDER))
-++    }
-++
-++    @Test
-++    fun `a provider set offers no Private DNS Action`() {
-++        val w = wins(mode("hostname", "dns.quad9.net"))
-++        assertNull(w.of(QuickWinType.ENABLE_PRIVATE_DNS))
-++        assertNull(w.of(QuickWinType.SET_PRIVATE_DNS_PROVIDER))
-++    }
-++
-++    @Test
-++    fun `the VPN Action includes the partial 3`() {
-++        val vpn = wins(vpnOff(), mode("opportunistic")).of(QuickWinType.TURN_ON_VPN)!!
-++        assertEquals(10, vpn.impact)
-++        assertEquals(listOf(3), vpn.alsoFixes.map { it.pointDeduction })
-++    }
-++
-++    @Test
-++    fun `both Private DNS Actions open the Private DNS page`() {
-++        assertEquals(ActionType.PRIVATE_DNS_SETTINGS, QuickWinType.ENABLE_PRIVATE_DNS.actionType)
-++        assertEquals(ActionType.PRIVATE_DNS_SETTINGS, QuickWinType.SET_PRIVATE_DNS_PROVIDER.actionType)
-++    }
-++
-++    @Test
-++    fun `the Private DNS page is network settings with its row highlighted, then Settings`() {
-++        for (sdk in listOf(28, 35, 37)) {
-++            val chain = IntentHelper.chainFor(ActionType.PRIVATE_DNS_SETTINGS, null, sdk)
-++            assertEquals(listOf(Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SETTINGS), chain.map { it.action })
-++            assertEquals("private_dns_settings", chain.first().highlightKey)
-++        }
-++    }
-++
-++    // ===== Tips =====
-++
-++    private fun tipIds(issue: PrivacyIssue) = PrivacyTipSelector.eligibleTips(score(issue)).map { it.id }
-++
-++    @Test
-++    fun `the unencrypted-lookups tip doesn't show for Automatic`() {
-++        val ids = tipIds(mode("opportunistic"))
-++        assertFalse("lookups are not all unencrypted on Automatic", "no_private_dns" in ids)
-++        assertFalse("not a reinforcing case either", "private_dns_good" in ids)
-++    }
-++
-++    @Test
-++    fun `the unencrypted-lookups tip still shows when Private DNS is off`() {
-++        assertTrue("no_private_dns" in tipIds(mode("off")))
-++    }
-++
-++    // ===== Result snackbar =====
-++
-++    @Test
-++    fun `setting a provider from Automatic reads as Private DNS fixed, +3`() {
-++        val outcome = ScanFeedback.between(
-++            score(mode("opportunistic")),
-++            score(mode("hostname", "dns.quad9.net")),
-++            UserScan.FixReturn(PrivacyCheck.PRIVATE_DNS)
-++        )
-++        assertEquals(ScanOutcome.CheckFixed(PrivacyCheck.PRIVATE_DNS, 3, 100), outcome)
-++    }
-++}
-+diff --git a/app/src/test/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityCheckerTest.kt b/app/src/test/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityCheckerTest.kt
-+index 880efb8..f00584c 100644
-+--- a/app/src/test/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityCheckerTest.kt
-++++ b/app/src/test/java/com/techtrest/privamatic/data/scanner/checks/NetworkSecurityCheckerTest.kt
-+@@ -39,6 +39,10 @@ class NetworkSecurityCheckerTest {
-+     private fun context(): Context = mock(Context::class.java).also {
-+         `when`(it.getString(R.string.status_vpn_unknown)).thenReturn(VPN_UNKNOWN)
-+         `when`(it.getString(R.string.status_private_dns_unknown)).thenReturn(DNS_UNKNOWN)
-++        `when`(it.getString(R.string.status_private_dns_automatic)).thenReturn("Automatic")
-++        `when`(it.getString(R.string.status_private_dns_off)).thenReturn("Off")
-++        `when`(it.getString(R.string.status_private_dns_no_provider)).thenReturn("No provider")
-++        `when`(it.getString(R.string.fmt_status_private_dns_provider_set, "dns.quad9.net")).thenReturn("Provider set")
-+         `when`(it.getString(R.string.status_ad_id_not_verified)).thenReturn(AD_ID_NOT_VERIFIED)
-+         `when`(it.getString(R.string.status_ad_id_not_applicable)).thenReturn(AD_ID_NOT_APPLICABLE)
-+         `when`(it.getString(R.string.status_ad_id_not_applicable_microg)).thenReturn(AD_ID_MICROG)
-+@@ -83,10 +87,11 @@ class NetworkSecurityCheckerTest {
-+     }
-+ 
-+     @Test
-+-    fun `Private DNS known modes are unchanged`() {
-++    fun `Private DNS known modes are never unknown`() {
-++        // Full table, including Automatic's partial 3 (v1.6 run 5): PrivateDnsPartialTest
-+         val checker = NetworkSecurityChecker(context())
-+-        assertTrue(checker.privateDnsIssueForMode(null, null).isSecure)
-+-        assertTrue(checker.privateDnsIssueForMode("opportunistic", null).isSecure)
-++        assertFalse(checker.privateDnsIssueForMode(null, null).isUnknown)
-++        assertFalse(checker.privateDnsIssueForMode("opportunistic", null).isUnknown)
-+         assertTrue(checker.privateDnsIssueForMode("hostname", "dns.quad9.net").isSecure)
-+         val off = checker.privateDnsIssueForMode("off", null)
-+         assertFalse(off.isSecure)
-+diff --git a/docs/decisions/v1.6-fix-to-result.md b/docs/decisions/v1.6-fix-to-result.md
-+index 90f8aa5..dac620b 100644
-+--- a/docs/decisions/v1.6-fix-to-result.md
-++++ b/docs/decisions/v1.6-fix-to-result.md
-+@@ -182,7 +182,9 @@ Found while checking (not audit items, recorded for Oliver):
-+ - Deep link: section 5, row "Private DNS".
-+ - Scoring System: the Private DNS line reads "−6 (Automatic −3)".
-+ 
-+-**What's new line:** line 4 of the v1.6 notes (section 4.9). v1.6 ships it in today's single card (`NOTES_INTRODUCED_IN = 12`), set in the release run.
-++**What's new line:** line 3 of the v1.6 notes (section 4.9). v1.6 ships it in today's single card (`NOTES_INTRODUCED_IN = 12`), set in the release run.
-++
-++**Built (run 5, `feat/private-dns-partial`, 6 Dec):** as above. Two copy choices made in the run (Oliver's call): the steps add "Tap 'Private DNS' (on some phones it's under 'More connection settings')" as step 2, because the deep link lands on the network page with the row highlighted, not inside the dialog (section 5); and "Enable Private DNS" (off) gets the same numbered steps, button "Open Private DNS" and the Wi-Fi warning, since both open the same page. Statuses: "Provider set: <host>", "Hostname mode with no provider", "Automatic: encrypted only on networks that support it", "Off".
-+ 
-+ **Edge cases**
-+ - Most stock users are on Automatic, so updating to 1.6 drops their score by 3 with no action of theirs. History shows the dip; until the next day's first scan, today's change display shows it: "Privacy Change ↓3 pts" in Device Information and "↓3" on the widget (the "↓3 today" label comes with v1.6.1, section 4.4). No re-baselining (Oliver's call 5).
-+@@ -308,7 +310,7 @@ fun unseenReleases(currentVersionCode: Int, isUpdate: Boolean, releases: List<Re
-+ **v1.6 notes — draft for Oliver** (single card, agreed in the v1.6 release run)
-+ 1. "Actions now lists every fix that raises your score, biggest first, including screen lock and VPN."
-+ 2. "Change a setting, come back, and Privamatic checks again and shows what it earned, such as +2 pts · Score 35."
-+-3. "Private DNS: Automatic mode now counts for 3 of its 6 pts, because it falls back to unencrypted lookups on networks that don't support it. If you use Automatic, your score drops by 3. Set a provider in Actions to get all 6."
-++3. "Private DNS on Automatic now earns 3 of its 6 pts: Automatic falls back to unencrypted lookups on networks that don't support it. If you use Automatic, your score drops by 3. Set a provider in Actions to get all 6." (run 5, 6 Dec: matches the build: Automatic or unset −3, off or no provider −6, a VPN covers it)
-+ 
-+ **v1.6.1 notes — draft for Oliver** (agreed in the v1.6.1 release run; the two lines moved from the v1.6 draft)
-+ 1. "Your score's change now sits under the score as ↑6 today, with the same words on the widget."
-diff --git a/docs/screens/private-dns/p8-02.png b/docs/screens/private-dns/p8-02.png
-new file mode 100644
-index 0000000..06d1fdf
-Binary files /dev/null and b/docs/screens/private-dns/p8-02.png differ
-diff --git a/docs/screens/private-dns/p8-03.png b/docs/screens/private-dns/p8-03.png
-new file mode 100644
-index 0000000..3901a17
-Binary files /dev/null and b/docs/screens/private-dns/p8-03.png differ
-diff --git a/docs/screens/private-dns/p8-05.png b/docs/screens/private-dns/p8-05.png
-new file mode 100644
-index 0000000..0952eda
-Binary files /dev/null and b/docs/screens/private-dns/p8-05.png differ
-diff --git a/docs/screens/private-dns/p8-06.png b/docs/screens/private-dns/p8-06.png
-new file mode 100644
-index 0000000..baef25f
-Binary files /dev/null and b/docs/screens/private-dns/p8-06.png differ
-diff --git a/docs/screens/private-dns/p8-07.png b/docs/screens/private-dns/p8-07.png
-new file mode 100644
-index 0000000..55b398c
-Binary files /dev/null and b/docs/screens/private-dns/p8-07.png differ
-diff --git a/docs/screens/private-dns/p8-07b.png b/docs/screens/private-dns/p8-07b.png
-new file mode 100644
-index 0000000..3b7480b
-Binary files /dev/null and b/docs/screens/private-dns/p8-07b.png differ
-diff --git a/docs/screens/private-dns/p8-08.png b/docs/screens/private-dns/p8-08.png
-new file mode 100644
-index 0000000..3b7480b
-Binary files /dev/null and b/docs/screens/private-dns/p8-08.png differ
-diff --git a/docs/screens/private-dns/p8-09.png b/docs/screens/private-dns/p8-09.png
-new file mode 100644
-index 0000000..06b45f8
-Binary files /dev/null and b/docs/screens/private-dns/p8-09.png differ
-diff --git a/docs/screens/private-dns/p8-10.png b/docs/screens/private-dns/p8-10.png
-new file mode 100644
-index 0000000..d069d13
-Binary files /dev/null and b/docs/screens/private-dns/p8-10.png differ
-diff --git a/docs/screens/private-dns/p8-11.png b/docs/screens/private-dns/p8-11.png
-new file mode 100644
-index 0000000..3db1d3b
-Binary files /dev/null and b/docs/screens/private-dns/p8-11.png differ
-diff --git a/docs/screens/private-dns/p8-11b.png b/docs/screens/private-dns/p8-11b.png
-new file mode 100644
-index 0000000..d46573f
-Binary files /dev/null and b/docs/screens/private-dns/p8-11b.png differ
-diff --git a/docs/screens/private-dns/p8-12.png b/docs/screens/private-dns/p8-12.png
-new file mode 100644
-index 0000000..cea35fd
-Binary files /dev/null and b/docs/screens/private-dns/p8-12.png differ
-diff --git a/docs/screens/private-dns/p8-13.png b/docs/screens/private-dns/p8-13.png
-new file mode 100644
-index 0000000..02dc0ff
-Binary files /dev/null and b/docs/screens/private-dns/p8-13.png differ
-diff --git a/docs/screens/private-dns/p8-14.png b/docs/screens/private-dns/p8-14.png
-new file mode 100644
-index 0000000..25d40d2
-Binary files /dev/null and b/docs/screens/private-dns/p8-14.png differ
-diff --git a/docs/screens/private-dns/p8-r01.png b/docs/screens/private-dns/p8-r01.png
-new file mode 100644
-index 0000000..0fdfaf2
-Binary files /dev/null and b/docs/screens/private-dns/p8-r01.png differ
-diff --git a/docs/screens/private-dns/p8-r02.png b/docs/screens/private-dns/p8-r02.png
-new file mode 100644
-index 0000000..64de485
-Binary files /dev/null and b/docs/screens/private-dns/p8-r02.png differ
-diff --git a/docs/screens/private-dns/p8-r03.png b/docs/screens/private-dns/p8-r03.png
-new file mode 100644
-index 0000000..64de485
-Binary files /dev/null and b/docs/screens/private-dns/p8-r03.png differ
-diff --git a/docs/screens/private-dns/s8-02.png b/docs/screens/private-dns/s8-02.png
-new file mode 100644
-index 0000000..65b9662
-Binary files /dev/null and b/docs/screens/private-dns/s8-02.png differ
-diff --git a/docs/screens/private-dns/s8-03.png b/docs/screens/private-dns/s8-03.png
-new file mode 100644
-index 0000000..05f25c8
-Binary files /dev/null and b/docs/screens/private-dns/s8-03.png differ
-diff --git a/docs/screens/private-dns/s8-04.png b/docs/screens/private-dns/s8-04.png
-new file mode 100644
-index 0000000..23a309f
-Binary files /dev/null and b/docs/screens/private-dns/s8-04.png differ
-diff --git a/docs/screens/private-dns/s8-05.png b/docs/screens/private-dns/s8-05.png
-new file mode 100644
-index 0000000..d2b7c05
-Binary files /dev/null and b/docs/screens/private-dns/s8-05.png differ
