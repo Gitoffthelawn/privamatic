@@ -65,6 +65,12 @@
   - List only problems you'd block the merge for: file, line, why, how to show it fails.
   - Fix them, re-run the gate, merge locally with `git merge --no-ff`.
 - Never push, never tag, never `git clean -f`, never `git reset --hard` on `master`. Oliver pushes.
+- Changes to `.claude/agents` or `.claude/hooks` follow HQ's procedure (29 Nov); the sandbox keeps both read-only:
+  1. The session writes the new file as `scripts/<name>.proposed` and commits it on its feature branch.
+  2. Oliver copies it over the real file.
+  3. The session commits Oliver's copy on the same feature branch (and deletes the `.proposed` file).
+  4. Oliver merges that branch into `master` in his own terminal.
+  - Never merge such a branch with `git merge-tree`/`commit-tree` on `master`, or any other way around the read-only files.
 
 ## External review
 - Applies to every feature-sized run, and always to risky code (list below). Test-only and copy-only runs skip it.
@@ -103,6 +109,14 @@
   - Only touch phones Oliver confirmed are free in this run.
   - The screenshot path (`/sdcard/Download/PV_shot.png` and its fixed pull) carries screenshots only. If a check needs app data
     (databases, preferences), stop and report what it needs instead of copying it off the phone.
+  - Never keep a screenshot of About phone, device info or any screen that shows a serial number or IMEI: delete it at once,
+    never commit it, and describe the result in text instead (HQ rule for every project, 29 Nov).
+- Fresh build before every phone check (repo rule until HQ's managed section v1.4 carries it; Oliver, 29 Nov). A stale APK voided a phone pass twice (24 Nov, 29 Nov).
+  - Build with `--rerun-tasks`: `JAVA_HOME=/home/techtresthome/.local/share/jdk/temurin-21 ./gradlew :app:assembleDebug --rerun-tasks`.
+  - Never rely on deleting the old APK: deleting build outputs is not permitted.
+  - Record `sha256sum app/build/outputs/apk/debug/app-debug.apk` before installing. After the install, read the installed copy's path with
+    `adb -s <serial> shell pm path com.techtrest.privamatic.debug` and its checksum with `adb -s <serial> shell sha256sum <that path>`
+    (two calls; use `md5sum` on both sides if the phone has no `sha256sum`). They must match; if not, the phone check is void.
 - The serials are in `.claude/devices.local` (gitignored, one per machine) as `TEST_DEVICE_SERIAL` (Pixel 8), `DAILY_PHONE_SERIAL` (Pixel 9) and `LEGACY_TEST_SERIAL` (Samsung S8).
   - At session start, read that file and type its values literally into adb commands; the guard hook can't resolve variables.
   - Never write a serial into a tracked file. Use the role name instead, also in evidence and in pasted `adb devices` output.
