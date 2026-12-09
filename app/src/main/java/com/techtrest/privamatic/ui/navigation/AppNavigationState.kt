@@ -50,6 +50,7 @@ class AppNavigationState(
     fun openDetails(tab: DetailsTab) {
         selectDetailsTab(tab)
         selectTab(NavigationTab.DETAILS)
+        isBreakdownRequested = false // a tile opens the list, never a pending Breakdown
     }
 
     fun onBreakdownShown() {

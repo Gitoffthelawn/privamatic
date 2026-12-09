@@ -357,10 +357,10 @@ class ScanFeedbackTest {
     }
 
     @Test
-    fun `a plain rescan keeps the cancelled scan's trigger`() {
+    fun `a plain rescan keeps the cancelled scan's trigger and counts as the user's rescan`() {
         val done = UserScan.ManualDone(ManualCheckType.UNUSED_APPS)
         val merged = ScanFeedback.merge(PendingUserScan(first, done), UserScan.Rescan, second)
-        assertEquals(PendingUserScan(first, done), merged)
+        assertEquals(PendingUserScan(first, done, userRescan = true), merged)
     }
 
     @Test

@@ -48,7 +48,12 @@ sealed interface ScanOutcome {
  * was asked for. It is trust-adjusted only when compared, with the same trusted apps as the new
  * result, so trusting an app while a scan runs is never reported as a fix.
  */
-data class PendingUserScan(val before: PrivacyScore, val trigger: UserScan)
+data class PendingUserScan(
+    val before: PrivacyScore,
+    val trigger: UserScan,
+    /** The user's own rescan is part of this scan, so its result shows even without a change. */
+    val userRescan: Boolean = trigger == UserScan.Rescan
+)
 
 object ScanFeedback {
 
@@ -144,8 +149,8 @@ object ScanFeedback {
      * The rescan the user starts may say anything, "No change" included; after Settings, Check
      * again or Mark as done, no change says nothing.
      */
-    fun isShown(outcome: ScanOutcome, trigger: UserScan): Boolean =
-        trigger == UserScan.Rescan || when (outcome) {
+    fun isShown(outcome: ScanOutcome, userRescan: Boolean): Boolean =
+        userRescan || when (outcome) {
             is ScanOutcome.CheckFixed, is ScanOutcome.ChecksFixed, is ScanOutcome.CheckImproved,
             is ScanOutcome.Gain, is ScanOutcome.Loss -> true
             is ScanOutcome.ReviewDone -> outcome.points != null
@@ -155,13 +160,15 @@ object ScanFeedback {
 
     /**
      * A new scan cancels a running one. The earliest [PendingUserScan.before] is kept, so a
-     * double tap can't lose the gain; a plain rescan doesn't replace a more telling trigger.
+     * double tap can't lose the gain; a plain rescan doesn't replace a more telling trigger,
+     * but marks the result as asked for (review L4).
      */
     fun merge(pending: PendingUserScan?, trigger: UserScan?, current: PrivacyScore?): PendingUserScan? =
         when {
             trigger == null -> pending
             pending == null -> current?.let { PendingUserScan(it, trigger) }
-            trigger == UserScan.Rescan -> pending
+            // Keeps the more telling trigger for the text, but the user asked for this result
+            trigger == UserScan.Rescan -> pending.copy(userRescan = true)
             else -> pending.copy(trigger = trigger)
         }
 

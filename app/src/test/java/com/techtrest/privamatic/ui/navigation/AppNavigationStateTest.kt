@@ -54,4 +54,12 @@ class AppNavigationStateTest {
         assertEquals(NavigationTab.DETAILS, state.selectedTab)
         assertEquals(DetailsTab.SDK, state.selectedDetailsTab)
     }
+
+    @Test
+    fun `the Checks tile drops a pending Breakdown request (review L2)`() {
+        state.openBreakdown()
+        state.openDetails(DetailsTab.CHECKS)
+        assertEquals(DetailsTab.CHECKS, state.selectedDetailsTab)
+        assertFalse(state.isBreakdownRequested)
+    }
 }

@@ -206,8 +206,12 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
         val snackbarScope = this // outlives the collector, so leaving the app doesn't dismiss it
         fun showResult(event: ScanEvent) {
             if (event is ScanEvent.Finished) showQuickWinDetail = showQuickWinDetail?.let(event::updated)
-            // No snackbar without a point change, except after the user's own rescan
-            if (event is ScanEvent.Finished && !ScanFeedback.isShown(event.outcome, event.trigger)) return
+            // No snackbar without a point change, except after the user's own rescan. A newer
+            // result still takes an older snackbar away (review L1): it no longer holds.
+            if (event is ScanEvent.Finished && !ScanFeedback.isShown(event.outcome, event.userRescan)) {
+                snackbarJob?.cancel()
+                return
+            }
 
             val text = when (event) {
                 is ScanEvent.Finished -> ScanFeedbackText.text(event.outcome, strings)
@@ -219,9 +223,6 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
                 is ScanEvent.Finished -> {
                     val outcome = event.outcome
                     when {
-                        outcome is ScanOutcome.NotFixedYet -> R.string.label_check_again to {
-                            viewModel.performScan(UserScan.CheckAgain(outcome.check))
-                        }
                         outcome is ScanOutcome.Loss || outcome is ScanOutcome.Mixed ||
                             (outcome is ScanOutcome.Gain && outcome.hasLosses) ->
                             R.string.label_snackbar_details to {
@@ -257,9 +258,9 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
         }
     }
 
-    // A result belongs to the tab it appeared on: switching tabs dismisses it
+    // A result belongs to the tab it appeared on: switching tabs, or Details tabs, dismisses it
     LaunchedEffect(navigationState) {
-        snapshotFlow { navigationState.selectedTab }.drop(1).collect {
+        snapshotFlow { navigationState.selectedTab to navigationState.selectedDetailsTab }.drop(1).collect {
             snackbarHostState.currentSnackbarData?.dismiss()
         }
     }

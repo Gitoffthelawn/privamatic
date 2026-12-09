@@ -56,7 +56,9 @@ sealed class ScanEvent {
     data class Finished(
         val outcome: ScanOutcome,
         val trigger: UserScan,
-        val quickWins: List<QuickWin>
+        val quickWins: List<QuickWin>,
+        /** The user's own rescan is part of this scan: the result shows even without a change. */
+        val userRescan: Boolean = trigger == UserScan.Rescan
     ) : ScanEvent() {
         /** The open Quick Win page's Action with its new gain; null when it is gone. */
         fun updated(open: QuickWin): QuickWin? =
@@ -349,7 +351,8 @@ class PrivacyViewModel internal constructor(
                         trigger = it.trigger
                     ),
                     trigger = it.trigger,
-                    quickWins = QuickWinsDetector.detectQuickWins(adjustedScore, getApplication(), trusted)
+                    quickWins = QuickWinsDetector.detectQuickWins(adjustedScore, getApplication(), trusted),
+                    userRescan = it.userRescan
                 )
             )
         }

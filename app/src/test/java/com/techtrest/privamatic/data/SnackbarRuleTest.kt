@@ -40,7 +40,7 @@ class SnackbarRuleTest {
     )
 
     private fun shown(before: PrivacyScore, after: PrivacyScore, trigger: UserScan) =
-        ScanFeedback.isShown(ScanFeedback.between(before, after, trigger), trigger)
+        ScanFeedback.isShown(ScanFeedback.between(before, after, trigger), trigger == UserScan.Rescan)
 
     @Test
     fun `a gain is shown whatever started the scan`() = allTriggers.forEach {
@@ -85,5 +85,12 @@ class SnackbarRuleTest {
         assertTrue(shown(failing, mixed, UserScan.Rescan))
         listOf(UserScan.FixReturn(wifi), UserScan.CheckAgain(wifi), UserScan.ManualDone(ManualCheckType.UNUSED_APPS))
             .forEach { assertFalse("$it", shown(failing, mixed, it)) }
+    }
+
+    @Test
+    fun `a user rescan that cancels a running scan still says no change (review L4)`() {
+        val pending = ScanFeedback.merge(PendingUserScan(failing, UserScan.FixReturn(wifi)), UserScan.Rescan, failing)!!
+        val outcome = ScanFeedback.between(pending.before, failing, pending.trigger)
+        assertTrue(ScanFeedback.isShown(outcome, pending.userRescan))
     }
 }
