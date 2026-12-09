@@ -52,3 +52,6 @@ data class SdkScanResult(
     val timestamp: Long,
     val findings: List<AppSdkFindings>
 )
+
+/** Apps with at least one tracker, for the Dashboard's Trackers tile; null before the first scan. */
+fun SdkScanResult?.appsWithTrackersCount(): Int? = this?.findings?.count { it.trackers.isNotEmpty() }

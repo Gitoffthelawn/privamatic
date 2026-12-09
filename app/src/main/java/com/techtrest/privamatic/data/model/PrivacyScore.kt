@@ -42,3 +42,8 @@ fun PrivacyScore.getSecurityIssuesCount() =
         && !it.isUnknown
         && it.pointDeduction > 0
     }
+
+/**
+ * Count for the Dashboard's Checks tile: tracking and security issues together.
+ */
+fun PrivacyScore.getChecksIssuesCount() = getTrackingIssuesCount() + getSecurityIssuesCount()

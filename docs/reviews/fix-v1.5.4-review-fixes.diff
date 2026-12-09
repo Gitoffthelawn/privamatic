@@ -1,0 +1,674 @@
+diff --git a/STATE.md b/STATE.md
+index 72a912b..2717c7f 100644
+--- a/STATE.md
++++ b/STATE.md
+@@ -7,7 +7,7 @@ Older runs move to `docs/state-archive/YYYY-MM.md`.
+ 
+ Released version is v1.5.2 (versionCode 10), tagged on `2a95fa3`; live on F-Droid (Oliver, 2026-11-07).
+ v1.5.3 (versionCode 11) is pushed and tagged `v1.5.3` on `00e9d4d` (Oliver, 2026-11-23); not yet confirmed live on F-Droid.
+-The Pixel 8 and the S8 run the run 4 debug build (versionCode 11, `b958e9e7…`, 29 Nov). The Pixel 8 has no screen lock.
++The Pixel 8 runs the v1.5.4 review-fix debug build (`7374a75d…`, 9 Dec, app data cleared); the S8 the run 4 build (`b958e9e7…`, 29 Nov). The Pixel 8 has a screen lock since 9 Dec (Oliver); Stay awake is on.
+ The Claude Code workflow files are merged into `master` with `--no-ff` and pushed. They are:
+ - CLAUDE.md and STATE.md;
+ - the narrowed `.claude/settings.local.json` (untracked; the allow list, plus the Pixel 9 adb deny rules since 2026-11-05);
+@@ -25,8 +25,8 @@ Inside the sandbox `.claude/hooks`, `.claude/agents`, `.claude/skills`, the sett
+ 
+ ## Next
+ 
+-- [ ] [L] v1.6 "the loop" (spec `docs/decisions/v1.6-fix-to-result.md`, sections 6–7): runs 1, 2+3 as one branch, 4, 5, 6, 9, release; about 12.25 evenings. Run 1 is merged. Run 2+3 `feat/rescan-in-place` is built and through its Pixel 8 gate (24 Nov); review round 1 (2 High, 2 Medium, 4 Low) is fixed (one Low rejected) and re-checked on the Pixel 8 (25 Nov). External review round 2 (no High, 1 Medium, 2 Low) is resolved and the branch is merged into local `master` (26 Nov, not pushed); run 4 `feat/fix-list` is through its S8 gate, review round 1 (fixed, 27 Nov) and its Pixel 8 checks, and merged into `master` (29 Nov, pushed by 6 Dec). Runs 5, 6 and 9 are built, phone-checked, through Cursor round 1 (no High, fixed 6 Dec evening) and merged into `master` (6 Dec, Oliver), followed by `chore/v1.6-consolidate` (one Private DNS chain, unused link types out; phone-checked, merged 6 Dec). Run 9's Biggest wins card is removed again before the release (Oliver, 6 Dec; `chore/remove-biggest-wins`, Dashboard as at `a17f2ca`). `master` waits for Oliver's push. Next: the release run (What's new with the Private DNS line, spec 4.9).
+-- [ ] [S] Run 4: Fingerprint tile opens biometric enrolment, not verified on a phone. The tile shows only once a screen lock is set (call 1); the Pixel 8 has none and the S8 has no Biometrics check (Android 9). Check it once a phone with a screen lock and no fingerprint is free (Oliver, 29 Nov: merge without it).
++- [ ] [L] v1.5.4 (was v1.6 "the loop"; Oliver, 9 Dec): the finished v1.6 runs (1, 2+3, 4, 5, 6, consolidation; Biggest wins removed) ship as 1.5.4. Review fix run `fix/v1.5.4-review-fixes` built and phone-checked (9 Dec), waits for external review round 1. Then the tracker list update (`trackers.json` from Exodus), then the release run (notes draft in spec 4.9).
++- [ ] [S] Run 4: Fingerprint tile opens biometric enrolment, not verified on a phone. The tile shows only once a screen lock is set (call 1); the Pixel 8 has none and the S8 has no Biometrics check (Android 9). Check it once a phone with a screen lock and no fingerprint is free (Oliver, 29 Nov: merge without it). 9 Dec: the Pixel 8 has a screen lock and a fingerprint enrolled, so still not seen.
+ - [x] [S] (built 6 Dec on `feat/settings-deep-links`, not seen on a phone) Copy: with one app, the Location access detail reads "…all the time: 1. Set each one to…", which looks like step 1 of a list (spec 4.1 wording, seen on the Pixel 8 29 Nov). For a copy batch, e.g. "Apps that can see your location all the time: %d" on its own line.
+ - [ ] [S] Settings buttons not yet seen on a phone (runs 6 and consolidation, 6 Dec): Find Hub, background-location and S8 Biometrics row buttons (those checks pass or are unknown on both phones); the device-admin row button (no non-system admin; the page itself opens on the Pixel 8); the Pixel 8 Ad ID button (Ad ID confirmed there; passed on the S8); the one-app Location count line. Check when a phone is in that state.
+ - [ ] [S] Tab tap while the pager still moves to another tab: it can stay stuck between two pages (seen 25 Nov with slow animations; same lines on `master`).
+@@ -107,6 +107,22 @@ It is the real guard. The allow and deny lists are a convenience.
+ 
+ ## Runs
+ 
++### 2026-12-09 — v1.5.4 review fixes (`fix/v1.5.4-review-fixes`; Pixel 8)
++
++- [x] ROADMAP block of 9 Dec applied (v1.6 loop line → v1.5.4, two Now items, Open decision on v1.6's feature, Later: preinstalled apps); the inbox's 6 Dec block dropped as superseded by it.
++- [x] Oliver's hands-on review of the v1.6 build on the Pixel 8 (6 Dec): rescan animation and the Quick Wins logic stay; snackbars only on a point change; Dashboard tiles per his approved mock-up. Result goes into the v1.5.4 review fix run. (2026-12-09)
++- [x] Pixel 8 now has a screen lock (Oliver, 9 Dec); runs stop and ask him to unlock it if it locks. (2026-12-09)
++- [x] Oliver decided (9 Dec): the finished v1.6 work ships as 1.5.4; 1.6 waits for a real feature. (2026-12-09)
++- [x] Investigation (code reading, a hypothesis until the phone check):
++  - Snackbars: `PrivacyViewModel.onScanSuccess` sends `ScanEvent.Finished` (outcome from `ScanFeedback.between`) for every scan with a trigger; `onScanFailed` sends `ScanEvent.Failed`. `MainScreen` collects them and shows every one (`ScanFeedbackText.text`), "Not fixed yet" with a Check again action. Triggers: return from Settings `FixReturn` (`IntentHelper.consumeRescanOnReturn`, from `QuickWinDetailScreen` and `ManualCheckDetailScreen`), `CheckAgain` (Quick Win page), `ManualDone` (Mark as done, Actions and review page), `AdIdConfirmed`/`AdIdReset`, and `Rescan`: the top-bar rescan icon and the Dashboard's pull to refresh. `Rescan` is the only scan the user starts without a fix in mind.
++  - Tracking tile: shows `getTrackingIssuesCount()` (failing, non-security, non-informational checks that cost points), and both Tracking and Security call `selectTab(DETAILS)` without choosing a Details tab, so they open whichever Details tab was open last (Checks after an app start, SDK after a visit there). `DashboardScreen.kt` is the same at `v1.5.3` (`git diff v1.5.3 master` on it: empty), so the bug is released.
++  - Apps with trackers: `SdkScanResult.findings` holds only apps with at least one tracker (`SdkScanner.scanApp` returns null otherwise); the SDK tab's header counts `findings.size`. The last result is saved in DataStore (`sdk_scan_prefs`) and loaded on app start (`loadSdkResults`), so it survives a restart: no new storage needed.
++- [x] Built per `docs/specs/v1.5.4-review-fixes.md`: `ScanFeedback.isShown` (points changed, or `UserScan.Rescan`); `MainScreen` skips the snackbar otherwise (the open Quick Win page still updates) and dismisses a showing one on a bottom-tab change. Dashboard: Checks (`getChecksIssuesCount` = tracking + security, opens Details › Checks), Trackers (`appsWithTrackersCount` from the cached SDK result, "Scan apps" before one; opens Details › SDK), Actions unchanged; both via `AppNavigationState.openDetails`. Four unused tile strings replaced; no translations exist (only `values/`), so no keys to keep. Spec 4.9: 1.5.4 notes draft (5 lines), marked for the release run.
++- [x] Gate: `compileDebugKotlin`; `testDebugUnitTest --rerun` 428 tests, 0 failures (16 new: `SnackbarRuleTest`, `DashboardTilesTest`, 2 in `AppNavigationStateTest`); `assembleDebug --rerun-tasks` APK `7374a75d…`, installed copy equal. Own diff review against `master`: nothing to block.
++- [x] Pixel 8 (device-verify; `docs/screens/v1.5.4-review-fixes/`): old build Tracking 13 + Security 2, Actions 7 → new build Checks 15, Trackers 5 apps, Actions 7, in that order. Trackers → SDK tab, header 5 apps; from the SDK tab, Checks → Details › Checks. After `pm clear`: "Scan apps" → SDK tab; after the scan "7 apps" = header, still after a cold start. Back from Developer options unchanged and after Check again: no snackbar (dumps at 2 s and 6–8 s). Mark as done on the due Location review: "Location review done · +5 pts · Score 48". Dashboard rescan: "No change · Score 48"; tapping Actions 1.6 s later: gone. Crash buffer empty; phone on its home screen, unlocked.
++- [ ] Fingerprint tile (run 4): COULD NOT VERIFY: the Pixel 8 has a fingerprint enrolled ("Available and enrolled"), so no fingerprint Action shows.
++- [x] Found: the Pixel 8's app data was cleared for the "Scan apps" check (trusted list, ignored items, history of the debug app gone; new state: score 48, one SDK scan, Location review done).
++
+ ### 2026-12-06 evening — Biggest wins removed before the v1.6 release (`chore/remove-biggest-wins`; Pixel 8)
+ 
+ - [x] ROADMAP block applied: Biggest wins → Parked with Oliver's reasons (repeats the Actions tab's Quick Wins and the Dashboard tiles, broke the finished Dashboard, its top entry VPN needs a paid service; audit M2 won't do); the v1.6 loop line notes run 9's removal.
+@@ -114,32 +130,6 @@ It is the real guard. The allow and deny lists are a convenience.
+ - [x] Gate: compile, 412 unit tests 0 failures, `assembleDebug --rerun-tasks`; APK `e31eb41a…`.
+ - [x] Pixel 8 (installed sha256 = APK; `docs/screens/remove-biggest-wins/`): Dashboard = score card, Tracking/Security/Actions tiles, Device Information, same order as the pre-run-9 `fix-list/p8-01-dashboard.png`; "Biggest wins" and "All actions" absent from the dump. Actions "9 Total" = 8 Quick Wins + 1 due review (the pre-run-9 count). Device Information shows the 1.5.3 "Privacy Change ↓3 pts" row (the reference day had no change; card unchanged since `a17f2ca`). Crash buffer empty; phone on its home screen.
+ 
+-### 2026-12-06 evening — v1.6 consolidation, phone check and merge (`chore/v1.6-consolidate`; long run, part 2)
+-
+-- [x] Oliver merged the three v1.6 branches into `master` (`a474ab9`, `a17f2ca`, `66fb6fb`); only the third had a conflict, in STATE.md, resolved with `feat/biggest-wins`' version. Compared with `66fb6fb^1`: it dropped the 6 Dec device-verify install tick (restored verbatim, `597e7fd`); the other dropped lines were archived on purpose by run 9.
+-- [x] Gate on each merge result on `master` (detached, `--rerun-tasks`): 385 / 414 / 428 tests, 0 failures, `assembleDebug` pass; the last APK equals the combined-tree build of part 1 (`d157c178…`).
+-- [x] One Private DNS chain: both Quick Wins and the check row (off and Automatic) resolve to `PRIVATE_DNS_SETTINGS` (network settings, `private_dns_settings` highlight, then Settings); the VPN Action's "Includes Private DNS" line is text only, no button. One test pins all entry points and replaces four overlapping ones.
+-- [x] Review L4 (run 6): `PRIVACY_SETTINGS`, `NETWORK_SETTINGS`, `LOCATION_SETTINGS`, `APP_MANAGEMENT_SETTINGS` removed with their chains (never stored by name). Test first: "every link type has a caller" failed on exactly those four, passes after.
+-- [x] STATE archived to the last three runs (137 lines): run 5, its follow-up and step 0 → `docs/state-archive/2026-12.md`, run 4's 29 Nov checks → `2026-11.md`; checked line by line.
+-- [x] Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun` (426 tests, 0 failures), `assembleDebug --rerun-tasks` (APK `94210b75…`). Own diff review against `master`: nothing to block.
+-- [x] Phones (device-verify, APK `94210b75…`, installed sha256 equal on the Pixel 8 and the S8; app screens only, `docs/screens/v1.6-consolidate/`):
+-  - Pixel 8, Private DNS off: Enable Private DNS +6, VPN +13 "Includes Private DNS (+6)"; its button → `Settings$NetworkDashboardActivity` "Network and Internet", no toast. Automatic: Set a Private DNS provider +3 → same page; Details row (−3) button → same page. Restored with `settings delete` (baseline `null`, read back).
+-  - Pixel 8 Camera & Mic → Privacy controls (`SubSettings`), two backs to return. Biggest wins: Dashboard → Details → Dashboard three times, the dump taken as the first command after each return shows the same rows (+11, +10, +5) and "9 Total" as before (`p8-08`, `p8-10*`); heading and row titles all at x=179 (L2).
+-  - S8: both Private DNS keys `null`; row "Not set on this phone. Android's default is / Automatic; some phones show this as Off." on two clean lines, −3 (`s8-01`). Ad ID "Open Ad Settings" → Play services `AdsIdentitySettingsActivity`, no toast. Biggest wins fits: screen lock +11, VPN +10, Disable Advertising ID +5, All actions; titles aligned (`s8-03`).
+-  - Crash buffers empty, app alive on both; both phones on the home screen; nothing changed on the S8; the Pixel 8's debug Ad ID force-show toggle used and switched back off.
+-- [ ] Not verified on a phone: the Pixel 8 Ad ID button (its Ad ID is confirmed, the screen offers only "Reset verification", not tapped; passed on the S8); the device-admin row button (no non-system admin on either free phone, nothing activated; `am start` of `Settings$DeviceAdminSettingsActivity` opens "Device admin" on the Pixel 8); a flash shorter than a frame after the tab return (screenshots and dumps can't catch it); the Settings highlight itself (app screens only).
+-- [x] Merged into local `master` with `--no-ff` right after this commit; not pushed (Oliver's call: merged with the two COULD NOT VERIFY items above, which this branch doesn't touch).
+-
+-### 2026-12-06 evening — v1.6 runs 5, 6, 9: Cursor round 1 fixed on the branches (long run, part 1)
+-
+-- [x] Inbox empty; Oliver: no ROADMAP block. Three findings files (no High) saved by Cursor; Oliver: fix all, no round 2. Each finding proven first by a test that failed before the fix (M1 of run 9: a structure test, see below), resolution line per finding in its findings file, committed on its branch.
+-- [x] `feat/private-dns-partial` (`9aaaad4`): M1 `""` is unset for both keys; M2 an unreadable `private_dns_default_mode` counts as unset (VPN rule and −3 apply); L1 two status texts into `strings.xml`; L2 `PrivacyIssue` derives the partial deduction from `isPartial`. 6 new tests failed before; gate 385 tests, 0 failures, `assembleDebug --rerun-tasks` pass.
+-- [x] `feat/settings-deep-links` (`9a24204`): M1 Enable Private DNS → `PRIVATE_DNS_SETTINGS`; M2 Ad ID chain ends `ACTION_PRIVACY_SETTINGS` (10+), `ACTION_SETTINGS` (all); L3 Camera & Mic keeps `ACTION_PRIVACY_SETTINGS` on 13+ (spec section 5 table updated); L5 a component that doesn't parse is skipped. 5 new tests failed before; gate 380 tests, 0 failures, APK pass. L4 left for the consolidation, L6 (device-admin page) for its phone check.
+-- [x] `feat/biggest-wins` (`d48b37e`): M1 the Dashboard takes `checkStates` from MainScreen (no own `MaintenanceManager`); L1 Ad ID review decided from the impact-filtered Actions; L2 spacer 16.dp, row padding 4.dp (Oliver's call: 4 not 8, compact on the S8); L3 `actionsCount` and its test removed. M1's proof is a structure test (`DashboardCheckStatesTest`, failed before): no JVM Compose tests here; the visible flash is for the phone check, screenshots can't catch one frame. Gate 365 tests, 0 failures, APK pass.
+-- [x] Trial merges (`--no-commit`, aborted): only conflict `HANDOFF.md` (biggest-wins vs private-dns-partial). Merged both earlier branches into `feat/biggest-wins` (`cea5041`, `1078406`), keeping its `HANDOFF.md`; `ActionType`/`IntentHelper` (both add `PRIVATE_DNS_SETTINGS`) merged as one entry, no duplicate strings. Gate on the combined tree: 428 tests, 0 failures, `assembleDebug --rerun-tasks` pass (`d157c178…`).
+-- [x] Found: MainScreen's own `getCheckStates()` isn't wrapped in `remember` (pre-existing): a new Flow per MainScreen recomposition; its value survives the restart, so no flash. Low; not changed.
+-- [x] Oliver's three merges into `master`, then the consolidation branch, its phone check and merge: part 2 (above).
+-
+-The 2026-12-06 v1.6 run 9 (Biggest wins, removed again the same evening), run 6 (settings deep links), run 5 (Private DNS partial), its follow-up (Samsung default mode) and the long unattended run's step 0 (repo rules of 29 Nov): `docs/state-archive/2026-12.md`.
++The 2026-12-06 evening v1.6 consolidation (part 2) and runs 5, 6, 9 Cursor round 1 fixes (part 1), the 2026-12-06 v1.6 run 9 (Biggest wins, removed again the same evening), run 6 (settings deep links), run 5 (Private DNS partial), its follow-up (Samsung default mode) and the long unattended run's step 0 (repo rules of 29 Nov): `docs/state-archive/2026-12.md`.
+ The 2026-11-29 v1.6 run 4 Pixel 8 checks and merge, the 2026-11-27 v1.6 run 4 build and review run, the 2026-11-27 device-verify rules run, the 2026-11-26 v1.6 run 2+3 review round 2 and merge, the 2026-11-25 v1.6 run 2+3 external review round 1, the 2026-11-24 v1.6 run 2+3 build and first Pixel 8 gate, the 2026-11-23 v1.6 run 1 (stock-safe advice), v1.6 spec decisions run, v1.6 spec design run and v1.5.3 release run, the 2026-11-22 overnight readout run, the 2026-11-22 BootReceiver re-arm run, the 2026-11-22 guard serial assignments run, the 2026-11-21 snapshot fix build, review and evening Pixel 8 runs, the 2026-11-21 snapshot alarm time design run, the 2026-11-21 48 h change cap run, the 2026-11-20 HQ section v1.3 run, the 2026-11-18 runs (wrap-up, review branch stays checked out, widget hardening review), the 2026-11-17 runs (device-verify under the sandbox, HQ section v1.2), the 2026-11-10 sandbox run (with its 11-11 follow-up and tiny pass), the 2026-11-07 run (legacy test device) and the 2026-11-05 runs (private device details, second layer and branch cleanup, inbox `STATE:` lines): `docs/state-archive/2026-11.md`.
+ Earlier runs of this feature (2026-10-24 review round 1 and merge, build rounds 2–3, 2026-10-23, 2026-10-22 rounds A–D, 2026-10-21 design run) and the 2026-10-25 release, keyboard and tracker-contract runs: `docs/state-archive/2026-10.md`.
+diff --git a/app/src/main/java/com/techtrest/privamatic/data/ScanFeedback.kt b/app/src/main/java/com/techtrest/privamatic/data/ScanFeedback.kt
+index cbec1ad..569ad15 100644
+--- a/app/src/main/java/com/techtrest/privamatic/data/ScanFeedback.kt
++++ b/app/src/main/java/com/techtrest/privamatic/data/ScanFeedback.kt
+@@ -139,6 +139,20 @@ object ScanFeedback {
+         }
+     }
+ 
++    /**
++     * Whether [outcome] gets a snackbar (Oliver's review, 6 Dec): only when the shown score moved.
++     * The rescan the user starts may say anything, "No change" included; after Settings, Check
++     * again or Mark as done, no change says nothing.
++     */
++    fun isShown(outcome: ScanOutcome, trigger: UserScan): Boolean =
++        trigger == UserScan.Rescan || when (outcome) {
++            is ScanOutcome.CheckFixed, is ScanOutcome.ChecksFixed, is ScanOutcome.CheckImproved,
++            is ScanOutcome.Gain, is ScanOutcome.Loss -> true
++            is ScanOutcome.ReviewDone -> outcome.points != null
++            is ScanOutcome.AdIdConfirmed -> outcome.points != null
++            is ScanOutcome.Mixed, is ScanOutcome.NotFixedYet, is ScanOutcome.NoChange -> false
++        }
++
+     /**
+      * A new scan cancels a running one. The earliest [PendingUserScan.before] is kept, so a
+      * double tap can't lose the gain; a plain rescan doesn't replace a more telling trigger.
+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyScore.kt b/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyScore.kt
+index 10d3ab5..cf233ad 100644
+--- a/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyScore.kt
++++ b/app/src/main/java/com/techtrest/privamatic/data/model/PrivacyScore.kt
+@@ -42,3 +42,8 @@ fun PrivacyScore.getSecurityIssuesCount() =
+         && !it.isUnknown
+         && it.pointDeduction > 0
+     }
++
++/**
++ * Count for the Dashboard's Checks tile: tracking and security issues together.
++ */
++fun PrivacyScore.getChecksIssuesCount() = getTrackingIssuesCount() + getSecurityIssuesCount()
+diff --git a/app/src/main/java/com/techtrest/privamatic/data/model/SdkScanResult.kt b/app/src/main/java/com/techtrest/privamatic/data/model/SdkScanResult.kt
+index d26c495..8885b7c 100644
+--- a/app/src/main/java/com/techtrest/privamatic/data/model/SdkScanResult.kt
++++ b/app/src/main/java/com/techtrest/privamatic/data/model/SdkScanResult.kt
+@@ -52,3 +52,6 @@ data class SdkScanResult(
+     val timestamp: Long,
+     val findings: List<AppSdkFindings>
+ )
++
++/** Apps with at least one tracker, for the Dashboard's Trackers tile; null before the first scan. */
++fun SdkScanResult?.appsWithTrackersCount(): Int? = this?.findings?.count { it.trackers.isNotEmpty() }
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/navigation/AppNavigationState.kt b/app/src/main/java/com/techtrest/privamatic/ui/navigation/AppNavigationState.kt
+index 9ad4275..e27565b 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/navigation/AppNavigationState.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/navigation/AppNavigationState.kt
+@@ -46,6 +46,12 @@ class AppNavigationState(
+         isBreakdownRequested = true
+     }
+ 
++    /** A Dashboard tile: Details on [tab], whichever Details tab was open before. */
++    fun openDetails(tab: DetailsTab) {
++        selectDetailsTab(tab)
++        selectTab(NavigationTab.DETAILS)
++    }
++
+     fun onBreakdownShown() {
+         isBreakdownRequested = false
+     }
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/screens/DashboardScreen.kt b/app/src/main/java/com/techtrest/privamatic/ui/screens/DashboardScreen.kt
+index e4ab805..766f50a 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/screens/DashboardScreen.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/screens/DashboardScreen.kt
+@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material.icons.Icons
+-import androidx.compose.material.icons.filled.RemoveRedEye
+-import androidx.compose.material.icons.filled.Security
++import androidx.compose.material.icons.automirrored.filled.FactCheck
++import androidx.compose.material.icons.filled.Radar
+ import androidx.compose.material.icons.filled.TipsAndUpdates
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+@@ -42,13 +42,15 @@ import com.techtrest.privamatic.data.model.PrivacyCategory
+ import com.techtrest.privamatic.data.model.PrivacyScore
+ import com.techtrest.privamatic.data.model.QuickWin
+ import com.techtrest.privamatic.data.model.ScoreHistory
+-import com.techtrest.privamatic.data.model.getSecurityIssuesCount
+-import com.techtrest.privamatic.data.model.getTrackingIssuesCount
++import com.techtrest.privamatic.data.model.SdkScanResult
++import com.techtrest.privamatic.data.model.appsWithTrackersCount
++import com.techtrest.privamatic.data.model.getChecksIssuesCount
+ import com.techtrest.privamatic.ui.components.DeviceInfoCard
+ import com.techtrest.privamatic.ui.components.ScoreCard
+ import com.techtrest.privamatic.ui.components.SummaryCard
+ import com.techtrest.privamatic.ui.components.WhatsNewCard
+ import com.techtrest.privamatic.ui.navigation.AppNavigationState
++import com.techtrest.privamatic.ui.navigation.DetailsTab
+ import com.techtrest.privamatic.ui.navigation.NavigationTab
+ 
+ @Composable
+@@ -58,6 +60,7 @@ fun DashboardScreen(
+     navigationState: AppNavigationState,
+     allQuickWins: List<QuickWin>,
+     dismissedCheckNames: Set<String>,
++    sdkScanResult: SdkScanResult?,
+     onRefresh: () -> Unit = {},
+     isRefreshing: Boolean = false,
+     onNavigateToManualChecks: () -> Unit = {},
+@@ -128,38 +131,38 @@ fun DashboardScreen(
+             modifier = Modifier.fillMaxWidth(),
+             horizontalArrangement = Arrangement.spacedBy(8.dp)
+         ) {
+-            // Tracking Issues (renamed from "Surveillance") - FIRST
+-            val trackingIssuesCount = privacyScore.getTrackingIssuesCount()
+-            val trackingSubtitle = if (trackingIssuesCount == 0) {
+-                stringResource(R.string.label_dashboard_tracking_zero)
++            // Checks: surveillance and security issues together (Oliver's mock-up, 6 Dec) - FIRST
++            val checksIssuesCount = privacyScore.getChecksIssuesCount()
++            val checksSubtitle = if (checksIssuesCount == 0) {
++                stringResource(R.string.label_dashboard_checks_zero)
+             } else {
+-                pluralStringResource(R.plurals.plural_issue_count, trackingIssuesCount, trackingIssuesCount)
++                pluralStringResource(R.plurals.plural_issue_count, checksIssuesCount, checksIssuesCount)
+             }
+ 
+             SummaryCard(
+-                title = stringResource(R.string.label_dashboard_tracking),
+-                subtitle = trackingSubtitle,
+-                icon = Icons.Default.RemoveRedEye,
++                title = stringResource(R.string.label_dashboard_checks),
++                subtitle = checksSubtitle,
++                icon = Icons.AutoMirrored.Filled.FactCheck,
+                 onClick = {
+-                    navigationState.selectTab(NavigationTab.DETAILS)
++                    navigationState.openDetails(DetailsTab.CHECKS)
+                 },
+                 modifier = Modifier.weight(1f)
+             )
+ 
+-            // Security Issues (System Security category only) - SECOND
+-            val securityIssuesCount = privacyScore.getSecurityIssuesCount()
+-            val securitySubtitle = if (securityIssuesCount == 0) {
+-                stringResource(R.string.label_dashboard_security_zero)
++            // Trackers: apps with trackers from the last SDK scan - SECOND
++            val trackerApps = sdkScanResult.appsWithTrackersCount()
++            val trackersSubtitle = if (trackerApps == null) {
++                stringResource(R.string.label_dashboard_trackers_scan)
+             } else {
+-                pluralStringResource(R.plurals.plural_issue_count, securityIssuesCount, securityIssuesCount)
++                pluralStringResource(R.plurals.plural_dashboard_tracker_apps, trackerApps, trackerApps)
+             }
+ 
+             SummaryCard(
+-                title = stringResource(R.string.label_dashboard_security),
+-                subtitle = securitySubtitle,
+-                icon = Icons.Default.Security,
++                title = stringResource(R.string.label_dashboard_trackers),
++                subtitle = trackersSubtitle,
++                icon = Icons.Default.Radar,
+                 onClick = {
+-                    navigationState.selectTab(NavigationTab.DETAILS)
++                    navigationState.openDetails(DetailsTab.SDK)
+                 },
+                 modifier = Modifier.weight(1f)
+             )
+diff --git a/app/src/main/java/com/techtrest/privamatic/ui/screens/MainScreen.kt b/app/src/main/java/com/techtrest/privamatic/ui/screens/MainScreen.kt
+index 2503f01..55a0298 100644
+--- a/app/src/main/java/com/techtrest/privamatic/ui/screens/MainScreen.kt
++++ b/app/src/main/java/com/techtrest/privamatic/ui/screens/MainScreen.kt
+@@ -65,6 +65,7 @@ import com.techtrest.privamatic.data.maintenance.MaintenanceManager
+ import com.techtrest.privamatic.data.maintenance.PrivacyTipHistory
+ import com.techtrest.privamatic.data.maintenance.QuickWinDismissalManager
+ import com.techtrest.privamatic.data.HistoryFilter
++import com.techtrest.privamatic.data.ScanFeedback
+ import com.techtrest.privamatic.data.ScanOutcome
+ import com.techtrest.privamatic.data.UserScan
+ import com.techtrest.privamatic.data.model.PrivacyTip
+@@ -89,6 +90,7 @@ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.flow.drop
+ import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.withContext
+@@ -204,6 +206,8 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
+         val snackbarScope = this // outlives the collector, so leaving the app doesn't dismiss it
+         fun showResult(event: ScanEvent) {
+             if (event is ScanEvent.Finished) showQuickWinDetail = showQuickWinDetail?.let(event::updated)
++            // No snackbar without a point change, except after the user's own rescan
++            if (event is ScanEvent.Finished && !ScanFeedback.isShown(event.outcome, event.trigger)) return
+ 
+             val text = when (event) {
+                 is ScanEvent.Finished -> ScanFeedbackText.text(event.outcome, strings)
+@@ -253,6 +257,13 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
+         }
+     }
+ 
++    // A result belongs to the tab it appeared on: switching tabs dismisses it
++    LaunchedEffect(navigationState) {
++        snapshotFlow { navigationState.selectedTab }.drop(1).collect {
++            snackbarHostState.currentSnackbarData?.dismiss()
++        }
++    }
++
+     // Handle back gesture with proper navigation hierarchy
+     // Note: Guide screens handle their own back gesture via BackHandler in each guide
+     BackHandler(enabled = showAdIdVerification) {
+@@ -396,6 +407,7 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
+                                     navigationState = navigationState,
+                                     allQuickWins = filteredQuickWins,
+                                     dismissedCheckNames = dismissedCheckNames,
++                                    sdkScanResult = sdkScanResults,
+                                     onRefresh = {
+                                         isPullRefresh = true
+                                         viewModel.performScan(UserScan.Rescan)
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index f85e7c0..245c0f0 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -823,11 +823,12 @@
+     <!-- ============================================================ -->
+     <!-- DASHBOARD SCREEN -->
+     <!-- ============================================================ -->
+-    <string name="label_dashboard_tracking">Tracking</string>
+-    <string name="label_dashboard_security">Security</string>
++    <string name="label_dashboard_checks">Checks</string>
++    <string name="label_dashboard_trackers">Trackers</string>
+     <string name="label_dashboard_actions">Actions</string>
+-    <string name="label_dashboard_tracking_zero">Protected</string>
+-    <string name="label_dashboard_security_zero">No Issues</string>
++    <string name="label_dashboard_checks_zero">No Issues</string>
++    <!-- Trackers tile before the first tracker scan -->
++    <string name="label_dashboard_trackers_scan">Scan apps</string>
+     <string name="label_dashboard_issue_single">1 Issue</string>
+     <string name="label_dashboard_action_single">1 Total</string>
+ 
+@@ -1146,6 +1147,12 @@
+     <string name="tracker_category_identification_name">Identification</string>
+     <string name="tracker_category_crash_reporting_name">Crash reporting</string>
+ 
++    <!-- Trackers tile: apps with trackers from the last tracker scan -->
++    <plurals name="plural_dashboard_tracker_apps">
++        <item quantity="one">1 app</item>
++        <item quantity="other">%d apps</item>
++    </plurals>
++
+     <plurals name="plural_sdk_apps_found">
+         <item quantity="one">1 app with tracker SDKs</item>
+         <item quantity="other">%d apps with tracker SDKs</item>
+diff --git a/app/src/test/java/com/techtrest/privamatic/data/SnackbarRuleTest.kt b/app/src/test/java/com/techtrest/privamatic/data/SnackbarRuleTest.kt
+new file mode 100644
+index 0000000..c23fdfc
+--- /dev/null
++++ b/app/src/test/java/com/techtrest/privamatic/data/SnackbarRuleTest.kt
+@@ -0,0 +1,89 @@
++package com.techtrest.privamatic.data
++
++import com.techtrest.privamatic.data.model.ManualCheckType
++import com.techtrest.privamatic.data.model.PrivacyCheck
++import com.techtrest.privamatic.data.model.PrivacyIssue
++import com.techtrest.privamatic.data.model.PrivacyScore
++import com.techtrest.privamatic.data.scanner.PrivacyScoreCalculator
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/** Oliver's review, 6 Dec: a result snackbar only when the score's points changed. */
++class SnackbarRuleTest {
++
++    private val wifi = PrivacyCheck.WIFI_SCANNING
++    private val dns = PrivacyCheck.PRIVATE_DNS
++    private val usb = PrivacyCheck.USB_DEBUGGING
++
++    private fun fail(check: PrivacyCheck, points: Int) =
++        PrivacyIssue(check, isSecure = false, currentStatus = "", customPointDeduction = points)
++
++    private fun pass(check: PrivacyCheck) = PrivacyIssue(check, isSecure = true, currentStatus = "")
++
++    private fun score(vararg issues: PrivacyIssue, manual: Int = 15): PrivacyScore =
++        PrivacyScoreCalculator.calculateScore(issues.toList(), manual)
++
++    private val failing = score(fail(wifi, 2), fail(dns, 6))
++    private val fixed = score(pass(wifi), fail(dns, 6))
++    private val worse = score(fail(wifi, 2), fail(dns, 6), fail(usb, 2))
++    private val mixed = score(pass(wifi), fail(dns, 6), fail(usb, 2))
++
++    private val allTriggers = listOf(
++        UserScan.FixReturn(wifi),
++        UserScan.FixReturn(null),
++        UserScan.CheckAgain(wifi),
++        UserScan.Rescan,
++        UserScan.ManualDone(ManualCheckType.LOCATION_ALWAYS_ON),
++        UserScan.AdIdConfirmed,
++        UserScan.AdIdReset
++    )
++
++    private fun shown(before: PrivacyScore, after: PrivacyScore, trigger: UserScan) =
++        ScanFeedback.isShown(ScanFeedback.between(before, after, trigger), trigger)
++
++    @Test
++    fun `a gain is shown whatever started the scan`() = allTriggers.forEach {
++        assertTrue("$it", shown(failing, fixed, it))
++    }
++
++    @Test
++    fun `a loss is shown whatever started the scan`() = allTriggers.forEach {
++        assertTrue("$it", shown(failing, worse, it))
++    }
++
++    @Test
++    fun `no change back from Settings is not shown`() {
++        assertFalse("not fixed yet", shown(failing, failing, UserScan.FixReturn(wifi)))
++        assertFalse("manual review's settings", shown(failing, failing, UserScan.FixReturn(null)))
++    }
++
++    @Test
++    fun `no change after Check again is not shown`() =
++        assertFalse(shown(failing, failing, UserScan.CheckAgain(wifi)))
++
++    @Test
++    fun `Mark as done on a review that wasn't due is not shown`() =
++        assertFalse(shown(failing, failing, UserScan.ManualDone(ManualCheckType.CAMERA_MIC_ACCESS)))
++
++    @Test
++    fun `Mark as done on a due review is shown with its points`() =
++        assertTrue(shown(score(manual = 10), score(manual = 15), UserScan.ManualDone(ManualCheckType.UNUSED_APPS)))
++
++    @Test
++    fun `no change after an Ad ID confirm or reset is not shown`() {
++        assertFalse(shown(failing, failing, UserScan.AdIdConfirmed))
++        assertFalse(shown(failing, failing, UserScan.AdIdReset))
++    }
++
++    @Test
++    fun `the rescan the user starts may say no change`() =
++        assertTrue(shown(failing, failing, UserScan.Rescan))
++
++    @Test
++    fun `changes that cancel out are shown only after the user's rescan`() {
++        assertTrue(shown(failing, mixed, UserScan.Rescan))
++        listOf(UserScan.FixReturn(wifi), UserScan.CheckAgain(wifi), UserScan.ManualDone(ManualCheckType.UNUSED_APPS))
++            .forEach { assertFalse("$it", shown(failing, mixed, it)) }
++    }
++}
+diff --git a/app/src/test/java/com/techtrest/privamatic/data/model/DashboardTilesTest.kt b/app/src/test/java/com/techtrest/privamatic/data/model/DashboardTilesTest.kt
+new file mode 100644
+index 0000000..49cb6fd
+--- /dev/null
++++ b/app/src/test/java/com/techtrest/privamatic/data/model/DashboardTilesTest.kt
+@@ -0,0 +1,52 @@
++package com.techtrest.privamatic.data.model
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++/** The two Dashboard tiles that replace Tracking and Security (Oliver's mock-up, 6 Dec). */
++class DashboardTilesTest {
++
++    private fun failing(check: PrivacyCheck) = PrivacyIssue(check, isSecure = false, currentStatus = "")
++    private fun passing(check: PrivacyCheck) = PrivacyIssue(check, isSecure = true, currentStatus = "")
++
++    @Test
++    fun `Checks counts tracking and security issues together`() {
++        val score = PrivacyScore(
++            score = 50, maxScore = 100,
++            issues = listOf(
++                failing(PrivacyCheck.SCREEN_LOCK),     // security
++                failing(PrivacyCheck.USB_DEBUGGING),   // security
++                failing(PrivacyCheck.VPN_CONNECTION),  // tracking
++                failing(PrivacyCheck.FACEBOOK_APP),    // tracking
++                failing(PrivacyCheck.CHATGPT_APP),     // informational: neither
++                passing(PrivacyCheck.DEVICE_ENCRYPTION),
++                PrivacyIssue(PrivacyCheck.PRIVATE_DNS, isSecure = false, currentStatus = "", isUnknown = true)
++            )
++        )
++        assertEquals(score.getTrackingIssuesCount() + score.getSecurityIssuesCount(), score.getChecksIssuesCount())
++        assertEquals(4, score.getChecksIssuesCount())
++    }
++
++    @Test
++    fun `Checks is 0 without issues`() =
++        assertEquals(0, PrivacyScore(score = 100, maxScore = 100, issues = emptyList()).getChecksIssuesCount())
++
++    private fun app(name: String, trackers: Int) = AppSdkFindings(
++        packageName = "com.example.$name", appName = name,
++        trackers = List(trackers) { TrackerSdk("Tracker $it", listOf(TrackerCategory.ANALYTICS)) }
++    )
++
++    @Test
++    fun `Trackers has no count before the first tracker scan`() =
++        assertNull((null as SdkScanResult?).appsWithTrackersCount())
++
++    @Test
++    fun `Trackers counts the apps with trackers, not the trackers`() = assertEquals(
++        2, SdkScanResult(timestamp = 1L, findings = listOf(app("a", 3), app("b", 1))).appsWithTrackersCount()
++    )
++
++    @Test
++    fun `Trackers is 0 after a scan that found none`() =
++        assertEquals(0, SdkScanResult(timestamp = 1L, findings = emptyList()).appsWithTrackersCount())
++}
+diff --git a/app/src/test/java/com/techtrest/privamatic/ui/navigation/AppNavigationStateTest.kt b/app/src/test/java/com/techtrest/privamatic/ui/navigation/AppNavigationStateTest.kt
+index 814793f..ba890ea 100644
+--- a/app/src/test/java/com/techtrest/privamatic/ui/navigation/AppNavigationStateTest.kt
++++ b/app/src/test/java/com/techtrest/privamatic/ui/navigation/AppNavigationStateTest.kt
+@@ -38,4 +38,20 @@ class AppNavigationStateTest {
+         state.selectDetailsTab(DetailsTab.SDK)
+         assertFalse(state.isBreakdownRequested)
+     }
++
++    @Test
++    fun `the Checks tile opens Details, Checks, whichever Details tab was open last`() {
++        state.selectDetailsTab(DetailsTab.SDK)
++        state.openDetails(DetailsTab.CHECKS)
++        assertEquals(NavigationTab.DETAILS, state.selectedTab)
++        assertEquals(DetailsTab.CHECKS, state.selectedDetailsTab)
++        assertFalse("not the Breakdown", state.isBreakdownRequested)
++    }
++
++    @Test
++    fun `the Trackers tile opens Details, SDK`() {
++        state.openDetails(DetailsTab.SDK)
++        assertEquals(NavigationTab.DETAILS, state.selectedTab)
++        assertEquals(DetailsTab.SDK, state.selectedDetailsTab)
++    }
+ }
+diff --git a/docs/decisions/v1.6-fix-to-result.md b/docs/decisions/v1.6-fix-to-result.md
+index 15450c4..b3cf031 100644
+--- a/docs/decisions/v1.6-fix-to-result.md
++++ b/docs/decisions/v1.6-fix-to-result.md
+@@ -282,7 +282,7 @@ Until run 8 ships, v1.6 keeps today's display unchanged: "Privacy Change ↑N pt
+ 
+ ### 4.9 What's new: every unseen version with notes, at most 3 — S (v1.6.1, run 11)
+ 
+-**v1.6 (no code change to What's new):** today's single card. The v1.6 release run sets `NOTES_INTRODUCED_IN = 12` and replaces `WhatsNew.items` with the v1.6 notes below, including the Private DNS line. It keeps the four 1.5.2 strings in `strings.xml`: run 11 lists them again. As today, a user who updates from 1.5.1 or earlier straight to 1.6 sees only the 1.6 notes.
++**1.5.4 (was v1.6; no code change to What's new):** the finished v1.6 runs ship as 1.5.4 (Oliver, 9 Dec); the version number 1.6 waits for a real feature. Today's single card. The 1.5.4 release run sets `NOTES_INTRODUCED_IN = 12` and replaces `WhatsNew.items` with the 1.5.4 notes below, including the Private DNS line. It keeps the four 1.5.2 strings in `strings.xml`: run 11 lists them again. As today, a user who updates from 1.5.1 or earlier straight to 1.5.4 sees only the 1.5.4 notes. Version names below that say 1.6 and 1.6.1 shift with the release that carries run 11.
+ 
+ **What the user sees (from v1.6.1)**
+ - One card, as today. One unseen version: "What's new in 1.6.1". Several: "What's new", then a small heading per version, newest first ("1.6.1", "1.6", "1.5.2"), bullets under each. At most 3 versions; versions without notes (1.5.3) don't appear. Got it / × marks the running version seen, as today.
+@@ -307,10 +307,12 @@ fun unseenReleases(currentVersionCode: Int, isUpdate: Boolean, releases: List<Re
+ - `NOTES_INTRODUCED_IN` goes. Prefs file and key (`whats_new_prefs`, `last_seen_version_code`) unchanged.
+ - Release runs add one `ReleaseNotes` per version that has news; nothing else.
+ 
+-**v1.6 notes — draft for Oliver** (single card, agreed in the v1.6 release run). No line about the Biggest wins card: removed before the release (4.10).
+-1. "Actions now lists every fix that raises your score, biggest first, including screen lock and VPN."
+-2. "Change a setting, come back, and Privamatic checks again and shows what it earned, such as +2 pts · Score 35."
+-3. "Private DNS on Automatic now earns 3 of its 6 pts: Automatic falls back to unencrypted lookups on networks that don't support it. If you use Automatic, your score drops by 3. Set a provider in Actions to get all 6." (run 5, 6 Dec: matches the build: Automatic or unset −3, off or no provider −6, a VPN covers it)
++**1.5.4 notes — draft, Oliver to agree in the release run** (single card; the same text feeds the fastlane changelog). Rewritten 9 Dec from the v1.6 draft after Oliver's review: no "every fix", no "biggest first" as if new (Actions were already sorted by points), nothing about Biggest wins (removed, 4.10), and only what this build does.
++1. "Actions now also cover screen lock, fingerprint, USB debugging, VPN and background location." (run 4; the fingerprint Action shows only once a screen lock is set)
++2. "Change a setting and come back: Privamatic checks again and shows the points you earned, such as +2 pts · Score 35. Quick Wins also have a Check again button." (runs 2+3; after the 9 Dec fix a snackbar shows only when the points changed)
++3. "Private DNS on Automatic now earns 3 of its 6 pts: Automatic falls back to unencrypted lookups on networks that don't support it. If you use Automatic, your score drops by 3. Set a provider in Actions to get all 6." (run 5: Automatic or unset −3, off or no provider −6, a VPN covers it)
++4. "More checks have a button that opens the matching settings page." (run 6)
++5. "The Dashboard shows Checks (tracking and security issues together) and Trackers, the number of apps with trackers from your last app scan." (9 Dec fix run)
+ 
+ **v1.6.1 notes — draft for Oliver** (agreed in the v1.6.1 release run; the two lines moved from the v1.6 draft)
+ 1. "Your score's change now sits under the score as ↑6 today, with the same words on the widget."
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-00-old-dashboard.png b/docs/screens/v1.5.4-review-fixes/p8-00-old-dashboard.png
+new file mode 100644
+index 0000000..67490fb
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-00-old-dashboard.png differ
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-01-dashboard.png b/docs/screens/v1.5.4-review-fixes/p8-01-dashboard.png
+new file mode 100644
+index 0000000..3798662
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-01-dashboard.png differ
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-04-checks-tab.png b/docs/screens/v1.5.4-review-fixes/p8-04-checks-tab.png
+new file mode 100644
+index 0000000..c075f90
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-04-checks-tab.png differ
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-05-after-scan.png b/docs/screens/v1.5.4-review-fixes/p8-05-after-scan.png
+new file mode 100644
+index 0000000..615cb09
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-05-after-scan.png differ
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-05-scan-apps.png b/docs/screens/v1.5.4-review-fixes/p8-05-scan-apps.png
+new file mode 100644
+index 0000000..2f2c240
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-05-scan-apps.png differ
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-06-settings-return.png b/docs/screens/v1.5.4-review-fixes/p8-06-settings-return.png
+new file mode 100644
+index 0000000..474afed
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-06-settings-return.png differ
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-07-mark-done.png b/docs/screens/v1.5.4-review-fixes/p8-07-mark-done.png
+new file mode 100644
+index 0000000..b475d28
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-07-mark-done.png differ
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-08-no-change.png b/docs/screens/v1.5.4-review-fixes/p8-08-no-change.png
+new file mode 100644
+index 0000000..bcbb3f4
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-08-no-change.png differ
+diff --git a/docs/screens/v1.5.4-review-fixes/p8-09-tab-switch.png b/docs/screens/v1.5.4-review-fixes/p8-09-tab-switch.png
+new file mode 100644
+index 0000000..f6df88c
+Binary files /dev/null and b/docs/screens/v1.5.4-review-fixes/p8-09-tab-switch.png differ
+diff --git a/docs/specs/v1.5.4-review-fixes.md b/docs/specs/v1.5.4-review-fixes.md
+new file mode 100644
+index 0000000..b05afda
+--- /dev/null
++++ b/docs/specs/v1.5.4-review-fixes.md
+@@ -0,0 +1,57 @@
++# v1.5.4 review fixes — spec
++
++Run type: implementation run. Branch: `fix/v1.5.4-review-fixes` (from `master`).
++Source: Oliver's hands-on review of the v1.6 build on the Pixel 8 (6 Dec) and his decision of 9 Dec that the finished v1.6 work ships as 1.5.4.
++
++## Goal
++
++The result snackbar speaks only when the score moved, the Dashboard tiles say what they open, and the release notes draft promises nothing the build doesn't do.
++
++## Scope
++
++**In:**
++1. **Snackbar rule.** The result snackbar shows only when the score's points changed. Never "No change" or "Not fixed yet" after a return from Settings, after Check again or after Mark as done. Exception: the rescan the user starts (top-bar rescan icon or pull to refresh on the Dashboard) may also say "No change". The snackbar is dismissed when the user switches tabs. The rescan animation and Check again stay as they are.
++2. **Dashboard tiles**, still three, in this order (Oliver's mock-up "Dashboard tiles mock", 6 Dec):
++   - "Checks": surveillance + security issues added together, same tile style, opens Details › Checks.
++   - "Trackers": "N apps" (plural), the number of apps with trackers from the last SDK scan; opens the SDK tab. Before the first tracker scan: "Scan apps", opens the SDK tab.
++   - "Actions": unchanged.
++   This removes the bug where the Tracking tile counted surveillance issues but opened whichever Details tab was open last (often SDK).
++3. **Honest texts.** `docs/decisions/v1.6-fix-to-result.md` 4.9: the v1.6 notes draft becomes a 1.5.4 draft, marked "draft, Oliver to agree in the release run". No "every fix", no "biggest first" as new, nothing about Biggest wins, nothing the build doesn't do.
++
++**Out:**
++- `versionCode`, `versionName`, `WhatsNew.kt`, fastlane: the release run.
++- The tracker list update (`trackers.json`): its own run after this one.
++- Any new storage (Room, DataStore, SharedPreferences keys): the last SDK scan already survives a restart (`sdk_scan_prefs`).
++
++## Oliver's calls
++
++| Question | Default |
++|---|---|
++| "Couldn't check" after a failed scan | Still shown: it is an error, not a result, and the user would otherwise not know the scan failed. |
++| Net-0 "1 fixed, 1 new issue" after the user's own rescan | Shown (the rescan the user starts may report anything); never after Settings, Check again or Mark as done. |
++| Top-bar rescan on the Actions or Details tab | Counts as the rescan the user starts (same trigger as the Dashboard's pull to refresh). |
++| Trackers tile after a scan that found none | "0 apps". |
++| Checks tile with no issues | "No Issues" (the Security tile's zero text). |
++
++## Invariants
++
++1. The Actions tile count is unchanged (active Quick Wins + due manual reviews).
++2. No snackbar without a point change, except after the rescan the user starts (and the scan-failed message).
++3. No change to Room, DataStore or SharedPreferences keys or file names.
++4. Release files untouched: `versionCode`, `versionName`, `WhatsNew.kt`, fastlane.
++
++## Milestones
++
++| # | Milestone | Gate (evidence that proves it) |
++|---|---|---|
++| 1 | Snackbar rule | Unit tests: point change → shown; no change after Settings / Check again / Mark as done → not shown; Rescan with no change → shown. Pixel 8: back from a Settings page unchanged → no snackbar; Mark as done on a due review → "+5 pts" snackbar; Dashboard rescan unchanged → "No change"; tab switch while a snackbar shows → it goes. |
++| 2 | Dashboard tiles | Unit tests: Checks = tracking + security count; Trackers = apps with trackers, none before a scan; tile taps select Details › Checks and Details › SDK. Pixel 8: order Checks, Trackers, Actions; Checks = old Tracking + Security; Actions unchanged; "Scan apps" before an SDK scan, "N apps" after, N = SDK tab; destinations as above. |
++| 3 | Honest texts | Spec 4.9 shows a 1.5.4 draft marked for the release run; `git diff master` shows no release file. |
++| 4 | Gate | `compileDebugKotlin`, `testDebugUnitTest --rerun`, `assembleDebug --rerun-tasks`; installed APK checksum = built APK; crash buffer empty. |
++
++## STOP points
++
++| When | What Oliver does |
++|---|---|
++| After the diff review, before merge | Runs the external review (see CLAUDE.md, External review) and saves the findings file. |
++| The Pixel 8 shows its lock screen | Unlocks it. |
+diff --git a/docs/state-archive/2026-12.md b/docs/state-archive/2026-12.md
+index dd6485a..f683f05 100644
+--- a/docs/state-archive/2026-12.md
++++ b/docs/state-archive/2026-12.md
+@@ -2,6 +2,32 @@
+ 
+ Newest first. Moved unedited from `STATE.md`.
+ 
++### 2026-12-06 evening — v1.6 consolidation, phone check and merge (`chore/v1.6-consolidate`; long run, part 2)
++
++- [x] Oliver merged the three v1.6 branches into `master` (`a474ab9`, `a17f2ca`, `66fb6fb`); only the third had a conflict, in STATE.md, resolved with `feat/biggest-wins`' version. Compared with `66fb6fb^1`: it dropped the 6 Dec device-verify install tick (restored verbatim, `597e7fd`); the other dropped lines were archived on purpose by run 9.
++- [x] Gate on each merge result on `master` (detached, `--rerun-tasks`): 385 / 414 / 428 tests, 0 failures, `assembleDebug` pass; the last APK equals the combined-tree build of part 1 (`d157c178…`).
++- [x] One Private DNS chain: both Quick Wins and the check row (off and Automatic) resolve to `PRIVATE_DNS_SETTINGS` (network settings, `private_dns_settings` highlight, then Settings); the VPN Action's "Includes Private DNS" line is text only, no button. One test pins all entry points and replaces four overlapping ones.
++- [x] Review L4 (run 6): `PRIVACY_SETTINGS`, `NETWORK_SETTINGS`, `LOCATION_SETTINGS`, `APP_MANAGEMENT_SETTINGS` removed with their chains (never stored by name). Test first: "every link type has a caller" failed on exactly those four, passes after.
++- [x] STATE archived to the last three runs (137 lines): run 5, its follow-up and step 0 → `docs/state-archive/2026-12.md`, run 4's 29 Nov checks → `2026-11.md`; checked line by line.
++- [x] Gate: `compileDebugKotlin`, `testDebugUnitTest --rerun` (426 tests, 0 failures), `assembleDebug --rerun-tasks` (APK `94210b75…`). Own diff review against `master`: nothing to block.
++- [x] Phones (device-verify, APK `94210b75…`, installed sha256 equal on the Pixel 8 and the S8; app screens only, `docs/screens/v1.6-consolidate/`):
++  - Pixel 8, Private DNS off: Enable Private DNS +6, VPN +13 "Includes Private DNS (+6)"; its button → `Settings$NetworkDashboardActivity` "Network and Internet", no toast. Automatic: Set a Private DNS provider +3 → same page; Details row (−3) button → same page. Restored with `settings delete` (baseline `null`, read back).
++  - Pixel 8 Camera & Mic → Privacy controls (`SubSettings`), two backs to return. Biggest wins: Dashboard → Details → Dashboard three times, the dump taken as the first command after each return shows the same rows (+11, +10, +5) and "9 Total" as before (`p8-08`, `p8-10*`); heading and row titles all at x=179 (L2).
++  - S8: both Private DNS keys `null`; row "Not set on this phone. Android's default is / Automatic; some phones show this as Off." on two clean lines, −3 (`s8-01`). Ad ID "Open Ad Settings" → Play services `AdsIdentitySettingsActivity`, no toast. Biggest wins fits: screen lock +11, VPN +10, Disable Advertising ID +5, All actions; titles aligned (`s8-03`).
++  - Crash buffers empty, app alive on both; both phones on the home screen; nothing changed on the S8; the Pixel 8's debug Ad ID force-show toggle used and switched back off.
++- [ ] Not verified on a phone: the Pixel 8 Ad ID button (its Ad ID is confirmed, the screen offers only "Reset verification", not tapped; passed on the S8); the device-admin row button (no non-system admin on either free phone, nothing activated; `am start` of `Settings$DeviceAdminSettingsActivity` opens "Device admin" on the Pixel 8); a flash shorter than a frame after the tab return (screenshots and dumps can't catch it); the Settings highlight itself (app screens only).
++- [x] Merged into local `master` with `--no-ff` right after this commit; not pushed (Oliver's call: merged with the two COULD NOT VERIFY items above, which this branch doesn't touch).
++
++### 2026-12-06 evening — v1.6 runs 5, 6, 9: Cursor round 1 fixed on the branches (long run, part 1)
++
++- [x] Inbox empty; Oliver: no ROADMAP block. Three findings files (no High) saved by Cursor; Oliver: fix all, no round 2. Each finding proven first by a test that failed before the fix (M1 of run 9: a structure test, see below), resolution line per finding in its findings file, committed on its branch.
++- [x] `feat/private-dns-partial` (`9aaaad4`): M1 `""` is unset for both keys; M2 an unreadable `private_dns_default_mode` counts as unset (VPN rule and −3 apply); L1 two status texts into `strings.xml`; L2 `PrivacyIssue` derives the partial deduction from `isPartial`. 6 new tests failed before; gate 385 tests, 0 failures, `assembleDebug --rerun-tasks` pass.
++- [x] `feat/settings-deep-links` (`9a24204`): M1 Enable Private DNS → `PRIVATE_DNS_SETTINGS`; M2 Ad ID chain ends `ACTION_PRIVACY_SETTINGS` (10+), `ACTION_SETTINGS` (all); L3 Camera & Mic keeps `ACTION_PRIVACY_SETTINGS` on 13+ (spec section 5 table updated); L5 a component that doesn't parse is skipped. 5 new tests failed before; gate 380 tests, 0 failures, APK pass. L4 left for the consolidation, L6 (device-admin page) for its phone check.
++- [x] `feat/biggest-wins` (`d48b37e`): M1 the Dashboard takes `checkStates` from MainScreen (no own `MaintenanceManager`); L1 Ad ID review decided from the impact-filtered Actions; L2 spacer 16.dp, row padding 4.dp (Oliver's call: 4 not 8, compact on the S8); L3 `actionsCount` and its test removed. M1's proof is a structure test (`DashboardCheckStatesTest`, failed before): no JVM Compose tests here; the visible flash is for the phone check, screenshots can't catch one frame. Gate 365 tests, 0 failures, APK pass.
++- [x] Trial merges (`--no-commit`, aborted): only conflict `HANDOFF.md` (biggest-wins vs private-dns-partial). Merged both earlier branches into `feat/biggest-wins` (`cea5041`, `1078406`), keeping its `HANDOFF.md`; `ActionType`/`IntentHelper` (both add `PRIVATE_DNS_SETTINGS`) merged as one entry, no duplicate strings. Gate on the combined tree: 428 tests, 0 failures, `assembleDebug --rerun-tasks` pass (`d157c178…`).
++- [x] Found: MainScreen's own `getCheckStates()` isn't wrapped in `remember` (pre-existing): a new Flow per MainScreen recomposition; its value survives the restart, so no flash. Low; not changed.
++- [x] Oliver's three merges into `master`, then the consolidation branch, its phone check and merge: part 2 (above).
++
+ ### 2026-12-06 — v1.6 run 9: Biggest wins (`feat/biggest-wins`; Pixel 8, S8 look)
+ 
+ - [x] Built per spec 4.10 and call 14: `RankedFixes.rankedFixes` = active Quick Wins at their gain + due manual reviews at `pointValue` (5), biggest first, Quick Wins first on a tie; Dashboard card "Biggest wins" with the first 3, each tappable (Quick Win detail, Ad ID screen, or the review), "All actions" → Actions; no card when empty; the Actions tile counts the same list. Oliver's call: the Advertising ID review counts the Ad ID check's deduction and only when the "Disable Ad ID" Quick Win isn't listed (one fix, no gain the score can't give).
