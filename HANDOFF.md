@@ -4,29 +4,28 @@
 - Project: Privamatic
 - Run: 28
 - Branch: fix/v1.5.4-review-fixes
-- Commit: 00e6738
-- Time: 2026-12-09T20:32:45+01:00
+- Commit: b4739c6
+- Time: 2026-12-09T20:51:59+01:00
 - Deviations: none
 
 ## Where we are
-The v1.5.4 review fixes are built on fix/v1.5.4-review-fixes, from Oliver's Pixel 8 review of 6 Dec. The result snackbar now shows only when the score's points changed. Returning from Settings, Check again and Mark as done stay quiet when nothing changed. The user's own rescan can still say "No change", and switching tabs dismisses the snackbar. The Dashboard shows Checks (tracking and security issues together, opens Details › Checks), Trackers (apps with trackers from the last app scan, "Scan apps" before the first scan, opens the SDK tab) and Actions (unchanged). The Tracking tile opened whichever Details tab was open last. That bug was already in v1.5.3 and is now gone.
-Gate: 428 unit tests, 0 failures; the debug build passes.
-Pixel 8 (the same build as tested, checksums equal): every check passed. Checks 15 = old Tracking 13 + Security 2, Actions 7 unchanged; Trackers matches the SDK tab and survives a restart; no snackbar after Settings or Check again; "+5 pts" after Mark as done; "No change" after the Dashboard rescan; the snackbar goes on a tab switch. No crashes; the phone is on its home screen.
-Found: the fingerprint tile could not be checked, because the Pixel 8 has a fingerprint enrolled.
-Found: the Pixel 8's debug app data was cleared to see "Scan apps".
-Found: the 1.5.4 release notes draft is in the v1.6 spec, section 4.9, for the release run.
+The v1.5.4 review fixes are done and merged into master, which waits for Oliver's push. The result snackbar shows only when the score's points changed, plus after the user's own rescan, and it goes away on a tab or Details tab switch. The Dashboard shows Checks, Trackers and Actions; the Tracking tile bug that was in v1.5.3 is gone. Cursor review round 1 found 0 High and 5 Low. All five are fixed, two of them proven first by tests that failed.
+Gate: 430 unit tests, 0 failures; the debug build passes.
+Pixel 8 (the same build as tested, checksums equal): the Checks tile opens the Checks list; no snackbar after returning from Settings unchanged; the Dashboard rescan says "No change"; the snackbar was gone after a Details tab switch. No crashes; the phone is on its home screen with the debug build installed and its app data kept.
+Found: two review fixes are seen only partly on a phone. "Couldn't check" being removed by a later quiet result needs a failed scan. The Details tab switch came close to the snackbar's own timeout.
+Found: the fingerprint tile is still not seen on a phone, because the Pixel 8 has a fingerprint enrolled.
 
 ## Blocked on you
-Run Cursor review round 1 of fix/v1.5.4-review-fixes and save the findings file.
+None
 
 ## Red flags
 None
 
 ## Pending decisions
-The defaults built for Oliver's calls are listed in docs/specs/v1.5.4-review-fixes.md. A failed scan still says "Couldn't check". A net-0 "1 fixed, 1 new issue" shows only after the user's own rescan. The top-bar rescan counts as the user's rescan on every tab. Trackers shows "0 apps" after a scan that found none.
+The 1.5.4 release notes text is a draft in the v1.6 spec, section 4.9; it gets agreed in the release run.
 
 ## Next step for chat
-After the review: the tracker list update, then the 1.5.4 release run, where the notes text gets agreed
+v1.5.4 tracker list update (trackers.json from the Exodus list), then the release run
 
 ## Unapplied ROADMAP UPDATE blocks
 None
