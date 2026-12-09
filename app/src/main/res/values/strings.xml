@@ -823,11 +823,12 @@
     <!-- ============================================================ -->
     <!-- DASHBOARD SCREEN -->
     <!-- ============================================================ -->
-    <string name="label_dashboard_tracking">Tracking</string>
-    <string name="label_dashboard_security">Security</string>
+    <string name="label_dashboard_checks">Checks</string>
+    <string name="label_dashboard_trackers">Trackers</string>
     <string name="label_dashboard_actions">Actions</string>
-    <string name="label_dashboard_tracking_zero">Protected</string>
-    <string name="label_dashboard_security_zero">No Issues</string>
+    <string name="label_dashboard_checks_zero">No Issues</string>
+    <!-- Trackers tile before the first tracker scan -->
+    <string name="label_dashboard_trackers_scan">Scan apps</string>
     <string name="label_dashboard_issue_single">1 Issue</string>
     <string name="label_dashboard_action_single">1 Total</string>
 
@@ -1145,6 +1146,12 @@
     <string name="tracker_category_profiling_name">Profiling</string>
     <string name="tracker_category_identification_name">Identification</string>
     <string name="tracker_category_crash_reporting_name">Crash reporting</string>
+
+    <!-- Trackers tile: apps with trackers from the last tracker scan -->
+    <plurals name="plural_dashboard_tracker_apps">
+        <item quantity="one">1 app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
 
     <plurals name="plural_sdk_apps_found">
         <item quantity="one">1 app with tracker SDKs</item>

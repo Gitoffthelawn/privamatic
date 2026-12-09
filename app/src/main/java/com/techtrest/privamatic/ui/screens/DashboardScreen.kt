@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.RemoveRedEye
-import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.TipsAndUpdates
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,13 +42,15 @@ import com.techtrest.privamatic.data.model.PrivacyCategory
 import com.techtrest.privamatic.data.model.PrivacyScore
 import com.techtrest.privamatic.data.model.QuickWin
 import com.techtrest.privamatic.data.model.ScoreHistory
-import com.techtrest.privamatic.data.model.getSecurityIssuesCount
-import com.techtrest.privamatic.data.model.getTrackingIssuesCount
+import com.techtrest.privamatic.data.model.SdkScanResult
+import com.techtrest.privamatic.data.model.appsWithTrackersCount
+import com.techtrest.privamatic.data.model.getChecksIssuesCount
 import com.techtrest.privamatic.ui.components.DeviceInfoCard
 import com.techtrest.privamatic.ui.components.ScoreCard
 import com.techtrest.privamatic.ui.components.SummaryCard
 import com.techtrest.privamatic.ui.components.WhatsNewCard
 import com.techtrest.privamatic.ui.navigation.AppNavigationState
+import com.techtrest.privamatic.ui.navigation.DetailsTab
 import com.techtrest.privamatic.ui.navigation.NavigationTab
 
 @Composable
@@ -58,6 +60,7 @@ fun DashboardScreen(
     navigationState: AppNavigationState,
     allQuickWins: List<QuickWin>,
     dismissedCheckNames: Set<String>,
+    sdkScanResult: SdkScanResult?,
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false,
     onNavigateToManualChecks: () -> Unit = {},
@@ -128,38 +131,38 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Tracking Issues (renamed from "Surveillance") - FIRST
-            val trackingIssuesCount = privacyScore.getTrackingIssuesCount()
-            val trackingSubtitle = if (trackingIssuesCount == 0) {
-                stringResource(R.string.label_dashboard_tracking_zero)
+            // Checks: surveillance and security issues together (Oliver's mock-up, 6 Dec) - FIRST
+            val checksIssuesCount = privacyScore.getChecksIssuesCount()
+            val checksSubtitle = if (checksIssuesCount == 0) {
+                stringResource(R.string.label_dashboard_checks_zero)
             } else {
-                pluralStringResource(R.plurals.plural_issue_count, trackingIssuesCount, trackingIssuesCount)
+                pluralStringResource(R.plurals.plural_issue_count, checksIssuesCount, checksIssuesCount)
             }
 
             SummaryCard(
-                title = stringResource(R.string.label_dashboard_tracking),
-                subtitle = trackingSubtitle,
-                icon = Icons.Default.RemoveRedEye,
+                title = stringResource(R.string.label_dashboard_checks),
+                subtitle = checksSubtitle,
+                icon = Icons.AutoMirrored.Filled.FactCheck,
                 onClick = {
-                    navigationState.selectTab(NavigationTab.DETAILS)
+                    navigationState.openDetails(DetailsTab.CHECKS)
                 },
                 modifier = Modifier.weight(1f)
             )
 
-            // Security Issues (System Security category only) - SECOND
-            val securityIssuesCount = privacyScore.getSecurityIssuesCount()
-            val securitySubtitle = if (securityIssuesCount == 0) {
-                stringResource(R.string.label_dashboard_security_zero)
+            // Trackers: apps with trackers from the last SDK scan - SECOND
+            val trackerApps = sdkScanResult.appsWithTrackersCount()
+            val trackersSubtitle = if (trackerApps == null) {
+                stringResource(R.string.label_dashboard_trackers_scan)
             } else {
-                pluralStringResource(R.plurals.plural_issue_count, securityIssuesCount, securityIssuesCount)
+                pluralStringResource(R.plurals.plural_dashboard_tracker_apps, trackerApps, trackerApps)
             }
 
             SummaryCard(
-                title = stringResource(R.string.label_dashboard_security),
-                subtitle = securitySubtitle,
-                icon = Icons.Default.Security,
+                title = stringResource(R.string.label_dashboard_trackers),
+                subtitle = trackersSubtitle,
+                icon = Icons.Default.Radar,
                 onClick = {
-                    navigationState.selectTab(NavigationTab.DETAILS)
+                    navigationState.openDetails(DetailsTab.SDK)
                 },
                 modifier = Modifier.weight(1f)
             )

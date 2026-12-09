@@ -46,6 +46,12 @@ class AppNavigationState(
         isBreakdownRequested = true
     }
 
+    /** A Dashboard tile: Details on [tab], whichever Details tab was open before. */
+    fun openDetails(tab: DetailsTab) {
+        selectDetailsTab(tab)
+        selectTab(NavigationTab.DETAILS)
+    }
+
     fun onBreakdownShown() {
         isBreakdownRequested = false
     }

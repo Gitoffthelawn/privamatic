@@ -140,6 +140,20 @@ object ScanFeedback {
     }
 
     /**
+     * Whether [outcome] gets a snackbar (Oliver's review, 6 Dec): only when the shown score moved.
+     * The rescan the user starts may say anything, "No change" included; after Settings, Check
+     * again or Mark as done, no change says nothing.
+     */
+    fun isShown(outcome: ScanOutcome, trigger: UserScan): Boolean =
+        trigger == UserScan.Rescan || when (outcome) {
+            is ScanOutcome.CheckFixed, is ScanOutcome.ChecksFixed, is ScanOutcome.CheckImproved,
+            is ScanOutcome.Gain, is ScanOutcome.Loss -> true
+            is ScanOutcome.ReviewDone -> outcome.points != null
+            is ScanOutcome.AdIdConfirmed -> outcome.points != null
+            is ScanOutcome.Mixed, is ScanOutcome.NotFixedYet, is ScanOutcome.NoChange -> false
+        }
+
+    /**
      * A new scan cancels a running one. The earliest [PendingUserScan.before] is kept, so a
      * double tap can't lose the gain; a plain rescan doesn't replace a more telling trigger.
      */

@@ -65,6 +65,7 @@ import com.techtrest.privamatic.data.maintenance.MaintenanceManager
 import com.techtrest.privamatic.data.maintenance.PrivacyTipHistory
 import com.techtrest.privamatic.data.maintenance.QuickWinDismissalManager
 import com.techtrest.privamatic.data.HistoryFilter
+import com.techtrest.privamatic.data.ScanFeedback
 import com.techtrest.privamatic.data.ScanOutcome
 import com.techtrest.privamatic.data.UserScan
 import com.techtrest.privamatic.data.model.PrivacyTip
@@ -89,6 +90,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -204,6 +206,8 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
         val snackbarScope = this // outlives the collector, so leaving the app doesn't dismiss it
         fun showResult(event: ScanEvent) {
             if (event is ScanEvent.Finished) showQuickWinDetail = showQuickWinDetail?.let(event::updated)
+            // No snackbar without a point change, except after the user's own rescan
+            if (event is ScanEvent.Finished && !ScanFeedback.isShown(event.outcome, event.trigger)) return
 
             val text = when (event) {
                 is ScanEvent.Finished -> ScanFeedbackText.text(event.outcome, strings)
@@ -250,6 +254,13 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
             withContext(Dispatchers.Main.immediate) {
                 viewModel.scanEvents.collect { showResult(it) }
             }
+        }
+    }
+
+    // A result belongs to the tab it appeared on: switching tabs dismisses it
+    LaunchedEffect(navigationState) {
+        snapshotFlow { navigationState.selectedTab }.drop(1).collect {
+            snackbarHostState.currentSnackbarData?.dismiss()
         }
     }
 
@@ -396,6 +407,7 @@ fun MainScreen(viewModel: PrivacyViewModel = viewModel()) {
                                     navigationState = navigationState,
                                     allQuickWins = filteredQuickWins,
                                     dismissedCheckNames = dismissedCheckNames,
+                                    sdkScanResult = sdkScanResults,
                                     onRefresh = {
                                         isPullRefresh = true
                                         viewModel.performScan(UserScan.Rescan)
