@@ -1,5 +1,6 @@
 package com.techtrest.privamatic.data
 
+import com.techtrest.privamatic.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,35 +77,44 @@ class WhatsNewPreferencesTest {
         assertTrue(WhatsNewPreferences(storage).shouldShow(10, isUpdate = true, notesIntroducedIn = 10))
     }
 
-    // v1.5.2 (versionCode 10) ships new notes: the shipped WhatsNew values, not a test constant.
+    // v1.5.4 (versionCode 12) ships new notes: the shipped WhatsNew values, not a test constant.
 
     @Test
-    fun `1_5_2 notes are introduced in versionCode 10`() {
-        assertEquals(10, WhatsNew.NOTES_INTRODUCED_IN)
-        assertEquals(4, WhatsNew.items.size)
+    fun `1_5_4 notes are introduced in versionCode 12`() {
+        assertEquals(12, WhatsNew.NOTES_INTRODUCED_IN)
+        assertEquals(
+            listOf(
+                R.string.copy_whats_new_more_actions,
+                R.string.copy_whats_new_fix_result,
+                R.string.copy_whats_new_private_dns,
+                R.string.copy_whats_new_settings_buttons,
+                R.string.copy_whats_new_dashboard_tiles
+            ),
+            WhatsNew.items
+        )
     }
 
     @Test
-    fun `update to 1_5_2 after dismissing on 1_5_1 or 1_5_0 shows the card once`() {
-        for (lastSeen in listOf(8, 9)) {
+    fun `update to 1_5_4 after dismissing on 1_5_1, 1_5_2 or 1_5_3 shows the card once`() {
+        for (lastSeen in listOf(9, 10, 11)) {
             val storage = InMemorySharedPreferences()
             WhatsNewPreferences(storage).markSeen(lastSeen)
-            assertTrue(WhatsNewPreferences(storage).shouldShow(10, isUpdate = true, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
+            assertTrue(WhatsNewPreferences(storage).shouldShow(12, isUpdate = true, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
 
-            WhatsNewPreferences(storage).markSeen(10)
-            assertFalse(WhatsNewPreferences(storage).shouldShow(10, isUpdate = true, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
+            WhatsNewPreferences(storage).markSeen(12)
+            assertFalse(WhatsNewPreferences(storage).shouldShow(12, isUpdate = true, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
         }
     }
 
     @Test
-    fun `update to 1_5_2 from 1_4_1 shows the card`() {
-        assertTrue(WhatsNewPreferences(InMemorySharedPreferences()).shouldShow(10, isUpdate = true, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
+    fun `update to 1_5_4 from 1_4_1 shows the card`() {
+        assertTrue(WhatsNewPreferences(InMemorySharedPreferences()).shouldShow(12, isUpdate = true, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
     }
 
     @Test
-    fun `fresh install of 1_5_2 shows nothing`() {
+    fun `fresh install of 1_5_4 shows nothing`() {
         val storage = InMemorySharedPreferences()
-        assertFalse(WhatsNewPreferences(storage).shouldShow(10, isUpdate = false, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
-        assertFalse(WhatsNewPreferences(storage).shouldShow(10, isUpdate = true, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
+        assertFalse(WhatsNewPreferences(storage).shouldShow(12, isUpdate = false, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
+        assertFalse(WhatsNewPreferences(storage).shouldShow(12, isUpdate = true, notesIntroducedIn = WhatsNew.NOTES_INTRODUCED_IN))
     }
 }
