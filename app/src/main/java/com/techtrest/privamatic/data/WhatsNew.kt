@@ -17,15 +17,16 @@ private const val NONE = -1
  * (v1.6 plan: notes kept per version, showing every version newer than the last one seen.)
  */
 object WhatsNew {
-    /** versionCode that introduced these notes: v1.5.2. */
-    const val NOTES_INTRODUCED_IN = 10
+    /** versionCode that introduced these notes: v1.5.4. */
+    const val NOTES_INTRODUCED_IN = 12
 
     @StringRes
     val items: List<Int> = listOf(
-        R.string.copy_whats_new_no_backup,
-        R.string.copy_whats_new_widget_readable,
-        R.string.copy_whats_new_widget_change,
-        R.string.copy_whats_new_widget_large_text
+        R.string.copy_whats_new_more_actions,
+        R.string.copy_whats_new_fix_result,
+        R.string.copy_whats_new_private_dns,
+        R.string.copy_whats_new_settings_buttons,
+        R.string.copy_whats_new_dashboard_tiles
     )
 }
 

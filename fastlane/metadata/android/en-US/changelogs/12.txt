@@ -1,0 +1,5 @@
+- Actions now also cover screen lock, fingerprint, USB debugging, VPN and background location.
+- Change a setting and come back: Privamatic checks again and shows the points you earned. Quick Wins have a Check again button.
+- Private DNS on Automatic now earns 3 of 6 pts, since it can fall back to unencrypted lookups. Set a provider to get all 6.
+- More checks have a button that opens the right settings page.
+- Dashboard: new Checks and Trackers tiles.

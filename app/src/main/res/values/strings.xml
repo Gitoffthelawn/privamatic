@@ -991,8 +991,14 @@
     <!-- ============================================================ -->
     <!-- WIDGET CONFIGURATION ACTIVITY -->
     <!-- ============================================================ -->
-    <!-- WHAT'S NEW CARD (Dashboard, once per update; notes for v1.5.2, see WhatsNew) -->
+    <!-- WHAT'S NEW CARD (Dashboard, once per update; notes for v1.5.4, see WhatsNew) -->
     <string name="fmt_whats_new_title">What\'s new in %1$s</string>
+    <string name="copy_whats_new_more_actions">Actions now also cover screen lock, fingerprint, USB debugging, VPN and background location.</string>
+    <string name="copy_whats_new_fix_result">Change a setting and come back: Privamatic checks again and shows the points you earned, such as \"+5 pts · Score 48\". Quick Wins also have a Check again button.</string>
+    <string name="copy_whats_new_private_dns">Private DNS on Automatic now earns 3 of its 6 pts: Automatic falls back to unencrypted lookups on networks that don\'t support it. If you use Automatic, your score drops by 3. Set a provider in Actions to get all 6.</string>
+    <string name="copy_whats_new_settings_buttons">More checks have a button that opens the matching settings page.</string>
+    <string name="copy_whats_new_dashboard_tiles">The Dashboard shows Checks (tracking and security issues together) and Trackers, the number of apps with trackers from your last app scan.</string>
+    <!-- v1.5.2 notes: not shown now, kept for the planned What's new history (v1.6.1) -->
     <string name="copy_whats_new_no_backup">Privamatic no longer copies any of its data into backups or to a new phone. On a new phone, set up your trusted apps and settings again.</string>
     <string name="copy_whats_new_widget_readable" formatted="false">Widget: easier to read on any wallpaper. The background is now at least 76 % opaque, or you can switch it off completely.</string>
     <string name="copy_whats_new_widget_change">Widget: the score is coloured by its rating, and a change shows as ↓6 in red or ↑6 in green in the middle of the widget.</string>
