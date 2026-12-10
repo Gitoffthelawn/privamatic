@@ -4,28 +4,28 @@
 - Project: Privamatic
 - Run: 30
 - Branch: master
-- Commit: e2eccba
-- Time: 2026-12-10T20:18:48+01:00
-- Deviations: 1 (the words are in status.json, not in this public file)
+- Commit: 7662220
+- Time: 2026-12-10T20:32:26+01:00
+- Deviations: none
 
 ## Where we are
-The current Exodus tracker list is in the app and merged into local master, which waits for Oliver's push. It has the same 432 trackers as the list from June: none added, removed or renamed, and no changed signatures. Only the order of the category labels inside 93 entries differs.
-A new unit test checks that the app can read every entry, so a broken list update fails before release.
-Gate: 436 unit tests, 0 failures; the debug build passes. No app code changed, so there was no external review.
-Pixel 8 (the same build as tested, checksums equal): a scan with the old list and one with the new list both show the same 7 apps with the same tracker counts, and the Dashboard's Trackers tile says 7 apps too. The only visible change is the order of some category chips. No crashes; the phone is on its home screen with the new debug build installed and its app data kept.
-Found: 4 trackers (Sizmek, Schibsted, Tealium, AdsWizz) are never detected, because their signature starts with a dot and the scan skips those. It was the same with the old list; the fix is planned for after 1.5.4.
+v1.5.4 (versionCode 12) is ready and merged into local master. It waits for Oliver's push and tag.
+The What's new card shows the five lines Oliver agreed, and the F-Droid changelog is in place (457 bytes). External review was skipped, because only version numbers and texts changed.
+Gate: 436 unit tests, 0 failures; the debug build and the release build pass, and the release build says 1.5.4 (12).
+Pixel 8 (the same debug build as tested, checksums equal, installed as an update with the app data kept): the card shows once, Got it removes it, and it stays gone after another start. The result message goes away when you switch a Details tab; this is now proven against a control run. No crashes; the phone is on its home screen with the 1.5.4 debug build installed.
+Found: two things are still not seen on a phone. "Couldn't check" being removed by a later quiet result needs a failed scan. The fingerprint tile needs a phone with a screen lock and no fingerprint.
 
 ## Blocked on you
-None
+Tag v1.5.4 on master and push master and the tag. Until the tag is pushed, F-Droid doesn't pick up the release.
 
 ## Red flags
 None
 
 ## Pending decisions
-The 1.5.4 release notes text is a draft in the v1.6 spec, section 4.9; it gets agreed in the release run. The notes shouldn't promise new trackers.
+None
 
 ## Next step for chat
-The v1.5.4 release run: agree the notes first
+After the tag: watch for v1.5.4 on F-Droid, then plan v1.6.1 "explaining"
 
 ## Unapplied ROADMAP UPDATE blocks
 None
