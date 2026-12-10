@@ -7,7 +7,7 @@ Older runs move to `docs/state-archive/YYYY-MM.md`.
 
 Released version is v1.5.2 (versionCode 10), tagged on `2a95fa3`; live on F-Droid (Oliver, 2026-11-07).
 v1.5.3 (versionCode 11) is pushed and tagged `v1.5.3` on `00e9d4d` (Oliver, 2026-11-23); not yet confirmed live on F-Droid.
-The Pixel 8 runs the v1.5.4 review-fix debug build (`97defbc8…`, 9 Dec); the S8 the run 4 build (`b958e9e7…`, 29 Nov). The Pixel 8 has a screen lock since 9 Dec (Oliver); Stay awake is on.
+The Pixel 8 runs the v1.5.4 tracker list debug build (`8d9f9b07…`, 10 Dec); the S8 the run 4 build (`b958e9e7…`, 29 Nov). The Pixel 8 has a screen lock since 9 Dec (Oliver); Stay awake is on.
 The Claude Code workflow files are merged into `master` with `--no-ff` and pushed. They are:
 - CLAUDE.md and STATE.md;
 - the narrowed `.claude/settings.local.json` (untracked; the allow list, plus the Pixel 9 adb deny rules since 2026-11-05);
@@ -25,8 +25,8 @@ Inside the sandbox `.claude/hooks`, `.claude/agents`, `.claude/skills`, the sett
 
 ## Next
 
-- [ ] [L] v1.5.4 (was v1.6 "the loop"; Oliver, 9 Dec): the finished v1.6 runs (1, 2+3, 4, 5, 6, consolidation; Biggest wins removed) ship as 1.5.4. Review fix run `fix/v1.5.4-review-fixes` built, phone-checked, review round 1 (5 Low) fixed, merged and pushed (`origin/master` at `b3569c0`). Next: the tracker list's Pixel 8 check and merge, then the release run (notes draft in spec 4.9).
-- [ ] [S] v1.5.4 tracker list update: list compared, switched and tested on `chore/v1.5.4-trackers-update` (10 Dec run). Open: the Pixel 8 check (the phone showed `no permissions`), then merge.
+- [ ] [L] v1.5.4 (was v1.6 "the loop"; Oliver, 9 Dec): the finished v1.6 runs (1, 2+3, 4, 5, 6, consolidation; Biggest wins removed) ship as 1.5.4. Review fix run `fix/v1.5.4-review-fixes` built, phone-checked, review round 1 (5 Low) fixed, merged and pushed (`origin/master` at `b3569c0`). The tracker list update is merged into local `master` (10 Dec, not pushed). Next: the release run (notes draft in spec 4.9).
+- [x] [S] v1.5.4 tracker list update (10 Dec, `chore/v1.5.4-trackers-update`): same 432 trackers as June, only another label order; 436 unit tests, 0 failures; Pixel 8: the same 7 apps before and after, Trackers tile = SDK header. Evidence in the 10 Dec run.
 - [ ] [M] v1.5.4 release run: agree the notes (draft in spec 4.9), versionCode/versionName, fastlane changelog, `assembleRelease`, tag commands for Oliver.
 - [ ] [S] Review round 1 L1 and L3 seen only partly on a phone: L1 (a quiet result removes an older "Couldn't check") needs a failed scan; L3's sub-tab dismissal came a few seconds after the snackbar showed, within reach of its own 4 s timeout. Check at the release run's phone pass.
 - [ ] [S] Run 4: Fingerprint tile opens biometric enrolment, not verified on a phone. The tile shows only once a screen lock is set (call 1); the Pixel 8 has none and the S8 has no Biometrics check (Android 9). Check it once a phone with a screen lock and no fingerprint is free (Oliver, 29 Nov: merge without it). 9 Dec: the Pixel 8 has a screen lock and a fingerprint enrolled, so still not seen.
@@ -110,17 +110,24 @@ It is the real guard. The allow and deny lists are a convenience.
 
 ## Runs
 
-### 2026-12-10 — v1.5.4 tracker list update (`chore/v1.5.4-trackers-update`; Pixel 8 check open)
+### 2026-12-10 — v1.5.4 tracker list update (`chore/v1.5.4-trackers-update`; Pixel 8)
 
 - [x] Compared the bundled list (28 Jun) with Oliver's download of 10 Dec (`exodus-trackers.json`, untracked): valid JSON, same `{"trackers": {...}}` shape, same one-line format, both 571,866 bytes but different checksums (`4fe6319f…` → `bf6922f7…`).
   - Trackers 432 → 432: added 0, removed 0, renamed 0 (by id), `code_signature` changed 0. Newest entries in both: 5 Dec 2023.
   - The only difference: the order of the category labels inside 93 entries. No other field changed.
   - Category labels `TrackerCategory.fromJsonName` doesn't know: none. Keys `SdkScanner` reads (`name`, `code_signature`, `categories`) missing: none. 4 trackers have an empty signature, in both lists.
-  - So the scan should find the same apps and trackers; only the order of the category chips on the SDK tab can change (code reading, not yet seen on a phone).
+  - So the scan should find the same apps and trackers; only the order of the category chips on the SDK tab can change (confirmed on the Pixel 8 below).
 - [x] `TrackersAssetTest` (6 tests): names, `code_signature` strings, regex compile, known categories. `SdkScanner` builds no regex (it splits at `|` and compares the start of class names), so the test also checks that each part is a plain class name prefix. JSON is read by a small reader in the test: `org.json` is only a stub in unit tests, and this needs no new dependency. Old list: 436 tests, 0 failures; new list: the same.
 - [x] No app code changed: data-only run, external review skipped as agreed for this run.
 - [x] Gate: `compileDebugKotlin`; 436 unit tests, 0 failures; `assembleDebug --rerun-tasks`, APK `8d9f9b07…`, the list inside it is the new one.
-- [ ] Pixel 8 check, COULD NOT VERIFY: `adb devices -l` showed `no permissions`, so nothing was sent to the phone or installed. Needs: scan on the old build first (baseline; 5 apps on 9 Dec), install with equal checksums, scan again, Trackers tile = SDK header, crash buffer, home screen. Then merge.
+- [x] First try stopped: `adb devices -l` showed the Pixel 8 as `no permissions`. Oliver re-plugged it.
+- [x] Pixel 8 (device-verify, app data kept): scan on the old build `97defbc8…` first, then `8d9f9b07…` installed (installed checksum equal), cold start, new scan. Both scans: 7 apps, same apps, same tracker count for each; none new, none gone. Dashboard Trackers tile "7 apps" = SDK header (`docs/screens/v1.5.4-trackers-update/after-dashboard.png`). UXCam's chips went from Profiling, Analytics to Analytics, Profiling. Crash buffer empty after the run; phone on its home screen, unlocked, with the new debug build.
+  - The 5 apps of 9 Dec were an older stored scan; a fresh scan the same evening already gave 7 (9 Dec run). Not an effect of the new list.
+  - Before the run the crash buffer held one system entry (`init`, 20:01), nothing from Privamatic.
+  - The SDK tab screenshots are not committed: they name personal apps on the phone.
+  - One lock check was sent with a pipe, which the device rules forbid; it stayed in the sandbox and never reached the phone.
+- [x] Own diff review against `master`: nothing to block. Merged into local `master` with `--no-ff`, not pushed.
+- [x] ROADMAP block of 10 Dec applied: Later, detect trackers whose signature starts with a dot (after 1.5.4).
 - Found: 4 trackers (Sizmek, Schibsted, Tealium, AdsWizz) have signatures starting with a dot, which `SdkScanner` skips on purpose, so they are never detected. The same with the old list.
 
 ### 2026-12-09 — v1.5.4 review fixes (`fix/v1.5.4-review-fixes`; Pixel 8)
