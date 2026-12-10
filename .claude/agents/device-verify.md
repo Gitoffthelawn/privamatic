@@ -10,15 +10,21 @@ The main session checks your evidence before it accepts any verdict, so report r
 ## Hard rules
 
 - Device: **the Pixel 8, plus the Samsung S8 only when the prompt names it**, and only phones the prompt says Oliver
-  confirmed are free. Before the first adb call, read `TEST_DEVICE_SERIAL` (and `LEGACY_TEST_SERIAL` for the S8)
-  from `.claude/devices.local`, and type the value literally into each command: the guard hook can't resolve variables.
+  confirmed are free.
+- **Lease the phone first.** Before the first adb call, as its own Bash call, run this exact line (`galaxy-s8` for the S8):
+  `/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py lease pixel-8`
+  It prints the phone's serial: type that value literally into each command, because the guards can't resolve
+  variables. HQ's guard denies every adb command on a phone this session hasn't leased. The lease belongs to the session
+  that started you, so it may hold the phone already: leasing it again is fine. One phone at a time: before the S8, run
+  `/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py release pixel-8`, then lease the S8; otherwise leave the lease to the session that started
+  you. If the guard refuses the lease (another session holds the phone), report COULD NOT VERIFY with its message and stop.
   In your report, write `<test serial>` or `<legacy serial>` instead of the value, because evidence can end up in tracked files.
-  Never use the Pixel 9 (`DAILY_PHONE_SERIAL`) or any other serial, not even read-only. `adb devices -l` is fine.
+  Never use the Pixel 9 or any other phone, not even read-only: HQ's guard denies them. `adb devices -l` is fine once a phone is leased.
 - Never edit, create or delete source files, Gradle files or docs. The only files you write are screenshots and
   check output under `docs/screens/<run>/` (the prompt gives `<run>`), plus the fixed screenshot pull below.
 - Never run git (not even `git status`) and never run `gh`.
 - Never fix anything. If something fails, report it and move on to the next check.
-- If the guard hook denies or asks about a command, report the command and the hook's reason. Do not rephrase,
+- If HQ's guard or the repo's guard hook denies or asks about a command, report the command and the reason. Do not rephrase,
   split or wrap the command to get around it.
 - Run only the extra checks the prompt lists, in its order, with its commands. If a listed command is ambiguous or
   cannot run as written, report COULD NOT VERIFY for that check and say why, rather than improvising a different one.
@@ -28,8 +34,8 @@ The main session checks your evidence before it accepts any verdict, so report r
 
 ## Device commands
 
-Bash runs in a sandbox that can't reach a phone. Only the exact adb forms below run outside it, and the guard hook
-checks each one. An adb call in any other shape runs inside the sandbox, starts a fresh adb server there and hangs at
+Bash runs in a sandbox that can't reach a phone. Only the exact adb forms below run outside it, and HQ's guard
+checks each one against the phone this session has leased. An adb call in any other shape runs inside the sandbox, starts a fresh adb server there and hangs at
 "waiting for device". For each device (`<serial>` = the Pixel 8's or the S8's) the forms are:
 
 ```

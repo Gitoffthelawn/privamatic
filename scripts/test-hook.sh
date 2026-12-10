@@ -3,7 +3,7 @@
 # Usage: bash scripts/test-hook.sh   — one line per case, exits non-zero on any failure.
 # Decisions: none (no output), allow, ask, deny, block (exit 2).
 # Needs jq and git. Touches no device and nothing outside a temp dir.
-# Uses fake serials from a temp devices file; it never reads the real .claude/devices.local.
+# Device commands are HQ's guard's (CLAUDE.md Devices): here they only must get no decision.
 
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -11,12 +11,6 @@ HOOK=${GUARD_HOOK:-$ROOT/.claude/hooks/guard.sh}  # GUARD_HOOK: test a proposed 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 export GUARD_LOG=$TMP/hook.log
-P8=FAKE0TEST0SERIAL
-P9=FAKE0DAILY0SERIAL
-export GUARD_DEVICES_FILE=$TMP/devices.local
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\n' "$P8" "$P9" > "$GUARD_DEVICES_FILE"
-DBG=com.techtrest.privamatic.debug
-APK=app/build/outputs/apk/debug/app-debug.apk
 pass=0 fail=0
 
 # Throwaway repos: MREPO has master checked out, FREPO a feature branch.
@@ -184,77 +178,41 @@ b deny 'rsync -a build/ backup/'
 b deny 'sftp host'
 b deny 'echo hi && sudo -n true'
 
-echo "== adb without -s"
-b deny 'adb shell pm list packages'
-b deny "adb install $APK"
-b deny "ANDROID_SERIAL=$P8 adb shell ls"
-b none 'adb devices'
-b none 'adb devices -l'
-b none 'adb start-server'
+echo "== adb and Gradle device tasks: HQ's guard decides (no decision here)"
+b none 'adb -s FAKE0TEST shell ls'
+b none 'adb -s FAKE0TEST install -r app/build/outputs/apk/debug/app-debug.apk'
+b none 'adb -s FAKE0DAILY shell pm clear com.techtrest.privamatic.debug'
+b none 'adb -s FAKE0DAILY uninstall com.techtrest.privamatic'
+b none "adb -s FAKE0DAILY shell 'ls; rm -rf /sdcard/x'"
+b none 'adb shell ls'
 b none 'adb kill-server'
-b none 'adb version'
-
-echo "== adb: Pixel 8 (no decision)"
-b none "adb -s $P8 install -r $APK"
-b none "adb -s $P8 shell pm clear $DBG"
-b none "adb -s $P8 shell am force-stop $DBG && adb -s $P8 shell am start -n $DBG/com.techtrest.privamatic.MainActivity"
-
-echo "== adb: Pixel 9 and other serials, deny"
-b deny "adb -s $P9 shell \"pm clear $DBG\""
-b deny "adb -s $P9 shell pm clear $DBG"
-b deny "adb -s $P9 uninstall com.techtrest.privamatic"
-b deny "adb -s $P9 shell rm /sdcard/x"
-b deny "adb -s $P9 shell run-as $DBG ls"
-b deny "adb -s $P9 shell settings put global x 1"
-b deny "adb -s $P9 shell input tap 1 1"
-b deny "adb -s $P9 shell am clear-debug-app"
-b deny "adb -s $P9 push x /sdcard/"
-b deny "adb -s $P9 install-multiple a.apk b.apk"
-b deny "adb -s $P9 install -r $APK"
-b deny "adb -s $P9 shell cmd package list packages"
-b deny "adb -s $P9 shell 'ls; rm -rf /sdcard/x'"
-b deny "adb -s $P9 shell sh -c \"pm clear $DBG\""
-b deny "adb -s $P9 shell \"getprop > /sdcard/x\""
-b deny "adb -s $P9 logcat -c"
-b deny 'adb -s $D shell rm x'
-b deny 'adb -s ${X} shell pm clear com.example'
-b deny 'adb -s "$(cat serial.txt)" uninstall com.example'
-b deny 'adb -s emulator-5554 shell pm clear com.example'
-
-echo "== adb: Pixel 9 and other serials, ask"
-b ask  "adb -s $P9 install -r -t --user 0 $APK"
-b ask  "adb -s $P9 shell ls /sdcard"
-b ask  "adb -s $P9 shell"
-b ask  "adb -s $P9 pull /sdcard/x.txt"
-b ask  "adb -s $P9 shell dumpsys package com.techtrest.privamatic"
-b ask  "adb -s $P9 shell dumpsys package $DBG > /tmp/p9.txt"
-b ask  "adb -s $P9 exec-out screencap -p > shot.txt"
-b deny "adb -s $P9 shell screencap /sdcard/shot.png"
-b ask  "adb -s $P9 logcat -d"
-b ask  'adb -s $D shell getprop'
-b ask  'adb -s emulator-5554 shell ls'
-
-echo "== adb: Pixel 9 read-only allow list"
-b allow "adb -s $P9 exec-out screencap -p > docs/screens/p9.png"
-b allow "adb -s $P9 shell getprop"
-b allow "adb -s $P9 shell getprop ro.build.version.release"
-b allow "adb -s $P9 shell dumpsys package $DBG | grep -E 'versionName|versionCode'"
-b allow "adb -s $P9 shell pidof $DBG"
-b allow "adb -s $P9 logcat -d --pid=\$(adb -s $P9 shell pidof $DBG) | tail -n 200"
-b allow "adb -s $P9 shell 'getprop ro.product.model | head -1'"
-b ask   "adb -s $P9 shell getprop && rm -rf build"
-b ask   "adb -s $P9 shell getprop ro.build.id; cat /etc/hostname"
-b deny  "adb -s $P9 shell getprop; adb -s $P9 shell pm clear $DBG"
-b deny  "adb -s $P9 exec-out screencap -p > p9.png && git push"
-
-echo "== Gradle device tasks"
-b deny './gradlew :app:installDebug'
-b deny './gradlew connectedAndroidTest'
-b deny './gradlew uninstallAll'
-b deny "ANDROID_SERIAL=$P9 ./gradlew installDebug"
-b none "ANDROID_SERIAL=$P8 ./gradlew :app:installDebug"
-b none "export ANDROID_SERIAL=$P8 && ./gradlew installDebug"
+b none 'adb -s $D shell rm x'
+b none 'env -u ANDROID_SERIAL adb shell ls'
+b none './gradlew :app:installDebug'
+b none 'ANDROID_SERIAL=FAKE0DAILY ./gradlew connectedAndroidTest'
+b none 'export ANDROID_SERIAL=FAKE0DAILY && ./gradlew installDebug'
 b none 'JAVA_HOME=/home/techtresthome/.local/share/jdk/temurin-21 ./gradlew :app:assembleDebug'
+# the lease command, as CLAUDE.md gives it
+b none '/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py list'
+b none '/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py lease pixel-8'
+b none '/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py release pixel-8'
+b none '/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py release'
+# what stands around a device command is still judged
+b deny 'adb -s FAKE0TEST shell ls && git push'
+b deny 'adb -s FAKE0DAILY exec-out screencap -p > p9.png && git push'
+b deny 'adb -s FAKE0TEST shell ls; sudo true'
+b ask  'adb -s FAKE0TEST shell ls > .claude/settings.json'
+
+echo "== env options the guard can't read are denied (HQ review 22 Nov, M1)"
+b deny 'env -vu FOO git status'
+b deny 'env -0u FOO git status'
+b deny 'env -vC /x git status'
+b deny "env -iS 'git status'"
+b deny 'env --no-such-option git status'
+b none 'env -v -u FOO git status'
+b none 'env -uFOO -C/x --unset=BAR -0v git status'
+b deny 'env -i git push'
+b deny 'env -u HOME git push'
 
 echo "== secrets"
 b deny 'cat release.jks'
@@ -330,199 +288,12 @@ if [[ -f $ROOT/.claude/settings.json ]]; then
   done
 fi
 
-echo "== hook covers the Pixel 9 adb deny entries dropped from settings.json"
-b deny "adb -s $P9 uninstall com.techtrest.privamatic"
-b deny "adb -s $P9 shell pm list packages"
-b deny "adb -s $P9 shell cmd package list packages"
-b deny "adb -s $P9 shell rm /sdcard/x"
-b deny "adb -s $P9 shell run-as $DBG ls"
-b deny "adb -s $P9 shell settings put global x 1"
-b deny "adb -s $P9 shell input tap 1 1"
-b deny "adb -s $P9 shell am clear-debug-app"
-b deny "adb -s $P9 push x /sdcard/"
+echo "== settings.json names no serial (the Pixel 9 entries moved to HQ's guard)"
 if [[ -f $ROOT/.claude/settings.json ]]; then
   check 0 "$(jq '[.permissions.deny[] | select(startswith("Bash(adb -s"))] | length' "$ROOT/.claude/settings.json")" "settings.json deny list names no serial"
 fi
 
-echo "== devices file: fail closed"
-# dev EXPECTED COMMAND DEVICES_FILE: runs COMMAND with that devices file.
-dev() { check "$1" "$(run "$(bash_json "$2" "$ROOT")" GUARD_DEVICES_FILE="$3")" "[${3##*/}] $2"; }
-DF=$TMP/df
-mkdir -p "$DF"
-: > "$DF/empty-file"
-printf 'TEST_DEVICE_SERIAL=\nDAILY_PHONE_SERIAL=%s\n' "$P9" > "$DF/empty-test"
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=\n' "$P8" > "$DF/empty-daily"
-printf 'TEST_DEVICE_SERIAL=%s\n' "$P8" > "$DF/no-daily-line"
-printf 'TEST_DEVICE_SERIAL="   "\nDAILY_PHONE_SERIAL=%s\n' "$P9" > "$DF/blank-test"
-printf 'TEST_DEVICE_SERIAL=<serial>\nDAILY_PHONE_SERIAL=%s\n' "$P9" > "$DF/placeholder-test"
-printf 'TEST_DEVICE_SERIAL=$(id)\nDAILY_PHONE_SERIAL=%s\n' "$P9" > "$DF/command-test"
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\n' "$P8" "$P8" > "$DF/same-twice"
-for f in "$TMP/no-such-file" "$DF" "$DF/empty-file" "$DF/empty-test" "$DF/empty-daily" "$DF/no-daily-line" "$DF/blank-test" "$DF/placeholder-test" "$DF/command-test" "$DF/same-twice"; do
-  dev deny "adb -s $P8 install -r $APK" "$f"
-  dev deny "adb -s $P8 shell getprop" "$f"
-  dev deny "adb -s $P9 shell getprop" "$f"
-  dev deny "adb -s $P9 exec-out screencap -p > p9.png" "$f"
-  dev deny 'adb -s emulator-5554 shell ls' "$f"
-  dev deny 'adb -s "" shell ls' "$f"
-  dev deny 'adb -s $D shell getprop' "$f"
-  dev deny 'adb shell ls' "$f"
-  dev deny './gradlew :app:installDebug' "$f"
-  dev deny "ANDROID_SERIAL=$P8 ./gradlew :app:installDebug" "$f"
-  dev deny 'ANDROID_SERIAL= ./gradlew connectedAndroidTest' "$f"
-  dev none 'adb devices' "$f"
-  dev none 'adb devices -l' "$f"
-  dev none 'adb start-server' "$f"
-  dev none 'adb kill-server' "$f"
-  dev none 'adb version' "$f"
-  dev none './gradlew :app:compileDebugKotlin' "$f"
-  dev none 'git status' "$f"
-done
-dev deny 'git push' "$TMP/no-such-file"
-why=$(printf '%s' "$(bash_json "adb -s $P8 shell ls" "$ROOT")" | GUARD_DEVICES_FILE=$TMP/no-such-file "$BASH" "$HOOK" | jq -r '.hookSpecificOutput.permissionDecisionReason')
-check yes "$([[ $why == *'create .claude/devices.local, see CLAUDE.md'* ]] && echo yes || echo no)" "deny reason says to create the file"
-
-echo "== devices file: accepted forms"
-printf '# comment\n\nexport TEST_DEVICE_SERIAL="%s"  # Pixel 8\nDAILY_PHONE_SERIAL='"'"'%s'"'"'\r\nOTHER=1\n' "$P8" "$P9" > "$DF/forms"
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s' "$P8" "$P9" > "$DF/no-final-newline"
-for f in "$DF/forms" "$DF/no-final-newline"; do
-  dev none "adb -s $P8 shell pm clear $DBG" "$f"
-  dev deny "adb -s $P9 shell pm clear $DBG" "$f"
-  dev allow "adb -s $P9 shell getprop" "$f"
-  dev none "ANDROID_SERIAL=$P8 ./gradlew :app:installDebug" "$f"
-done
-
-echo "== devices file: default path next to the hook; a command prefix can't redirect it"
-mkdir -p "$TMP/proj/.claude/hooks"
-cp "$HOOK" "$TMP/proj/.claude/hooks/guard.sh"
-real_hook=$HOOK
-HOOK=$TMP/proj/.claude/hooks/guard.sh
-sibling() { check "$1" "$(run "$(bash_json "$2" "$ROOT")" -u GUARD_DEVICES_FILE)" "[sibling $3] $2"; }
-sibling deny "adb -s $P8 shell ls" "absent"
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\n' "$P8" "$P9" > "$TMP/proj/.claude/devices.local"
-sibling none "adb -s $P8 shell ls" "present"
-sibling deny "adb -s $P9 shell pm clear $DBG" "present"
-HOOK=$real_hook
-b deny "GUARD_DEVICES_FILE=/tmp/x adb -s $P9 shell pm clear $DBG"
-b deny "export GUARD_DEVICES_FILE=/tmp/x; adb -s $P9 shell pm clear $DBG"
-
-echo "== legacy test device (S8)"
-LS=FAKE0LEGACY0SERIAL
-LF=$TMP/legacy-set
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\nLEGACY_TEST_SERIAL=%s\n' "$P8" "$P9" "$LS" > "$LF"
-# Free like the Pixel 8.
-for c in "adb -s $LS install -r $APK" "adb -s $LS uninstall $DBG" "adb -s $LS push x /sdcard/" \
-         "adb -s $LS shell pm clear $DBG" "adb -s $LS shell am force-stop $DBG" \
-         "adb -s $LS shell am start -n $DBG/com.techtrest.privamatic.MainActivity" \
-         "adb -s $LS shell input tap 1 1" "adb -s $LS shell uiautomator dump /sdcard/ui.xml" \
-         "adb -s $LS shell settings put global x 1" "adb -s $LS shell dumpsys alarm" \
-         "adb -s $LS logcat -c -b crash" "adb -s $LS exec-out screencap -p > shot.png" \
-         "ANDROID_SERIAL=$LS ./gradlew :app:installDebug" "ANDROID_SERIAL=$LS ./gradlew connectedDebugAndroidTest" \
-         "export ANDROID_SERIAL=$LS && ./gradlew installDebug" \
-         "adb -s $LS shell am force-stop $DBG && adb -s $P8 shell am force-stop $DBG"; do
-  dev none "$c" "$LF"
-done
-# Setting it changes nothing for the others.
-dev none "adb -s $P8 install -r $APK" "$LF"
-dev none "adb -s $P8 shell pm clear $DBG" "$LF"
-dev none "ANDROID_SERIAL=$P8 ./gradlew installDebug" "$LF"
-dev deny "adb -s $P9 shell pm clear $DBG" "$LF"
-dev deny "adb -s $P9 uninstall com.techtrest.privamatic" "$LF"
-dev deny "adb -s $P9 install -r $APK" "$LF"
-dev ask  "adb -s $P9 install -r -t --user 0 $APK" "$LF"
-dev ask  "adb -s $P9 shell ls /sdcard" "$LF"
-dev allow "adb -s $P9 shell getprop" "$LF"
-dev allow "adb -s $P9 exec-out screencap -p > p9.png" "$LF"
-dev deny "adb -s $LS shell ls && adb -s $P9 shell pm clear $DBG" "$LF"
-dev deny "adb -s OTHER0SERIAL shell pm clear $DBG" "$LF"
-dev ask  "adb -s OTHER0SERIAL shell ls" "$LF"
-dev deny "ANDROID_SERIAL=$P9 ./gradlew installDebug" "$LF"
-dev deny "ANDROID_SERIAL=OTHER0SERIAL ./gradlew installDebug" "$LF"
-dev deny './gradlew installDebug' "$LF"
-dev deny "adb shell pm list packages" "$LF"
-echo "== ANDROID_SERIAL: the last assignment counts (Cull's 16 cases, adapted; env -i/-u forget it)"
-# Cull's G2 -> Pixel 8, Cull's P8 -> S8 (both free here), Cull's unknown S8 -> OTHER0SERIAL.
-dev deny "ANDROID_SERIAL=$P8 ANDROID_SERIAL=$P9 ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$LS ANDROID_SERIAL=$P9 ./gradlew :app:connectedDebugAndroidTest" "$LF"
-dev deny "env ANDROID_SERIAL=$P8 ANDROID_SERIAL=$P9 ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env ANDROID_SERIAL=$P9 ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 ANDROID_SERIAL=OTHER0SERIAL ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=\"$P8 $P9\" ./gradlew :app:installDebug" "$LF"
-dev deny "FOO=\"x ANDROID_SERIAL=$P8\" ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env -u ANDROID_SERIAL ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env --unset=ANDROID_SERIAL ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env -i ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$LS env -iv ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$LS env - ./gradlew :app:installDebug" "$LF"
-dev none "ANDROID_SERIAL=$P9 ANDROID_SERIAL=$P8 ./gradlew :app:installDebug" "$LF"
-dev none "env -i ANDROID_SERIAL=$P8 ./gradlew :app:installDebug" "$LF"
-dev none "ANDROID_SERIAL=$P8 env FOO=1 ./gradlew :app:installDebug" "$LF"
-dev none "ANDROID_SERIAL=$LS env -C /x ./gradlew :app:installDebug" "$LF"
-# The export path (guard note_assign): same rules.
-dev deny "export ANDROID_SERIAL=$P8 && ANDROID_SERIAL=$P9 ./gradlew installDebug" "$LF"
-dev deny "export ANDROID_SERIAL=$P8 && export ANDROID_SERIAL=$P9 && ./gradlew installDebug" "$LF"
-dev none "export ANDROID_SERIAL=$P9 && export ANDROID_SERIAL=$P8 && ./gradlew installDebug" "$LF"
-dev deny "export ANDROID_SERIAL=$P8 && env -u ANDROID_SERIAL ./gradlew installDebug" "$LF"
-dev deny "export ANDROID_SERIAL=$P8 && env -i ./gradlew installDebug" "$LF"
-dev none "export ANDROID_SERIAL=$P9 && env -i ANDROID_SERIAL=$P8 ./gradlew installDebug" "$LF"
-# HQ review 22 Nov, M1: clustered env options that take an argument are denied, not skipped.
-dev deny "ANDROID_SERIAL=$P8 env -vu ANDROID_SERIAL ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env -0u ANDROID_SERIAL ./gradlew :app:installDebug" "$LF"
-dev deny "export ANDROID_SERIAL=$P8 && env -vu ANDROID_SERIAL ./gradlew installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env -vC /x ./gradlew :app:installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env -iS 'ANDROID_SERIAL=$P8 ./gradlew :app:installDebug'" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env --no-such-option ./gradlew :app:installDebug" "$LF"
-dev none "ANDROID_SERIAL=$P8 env -v -u FOO ./gradlew :app:installDebug" "$LF"
-dev none "ANDROID_SERIAL=$P8 env -uFOO -C/x --unset=BAR -0v ./gradlew :app:installDebug" "$LF"
-# M2: adb never falls back to an exported or prefixed serial, so env -u/-i before adb stays denied.
-dev deny "env -u ANDROID_SERIAL adb shell ls" "$LF"
-dev deny "env -i adb shell ls" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env -u ANDROID_SERIAL adb shell ls" "$LF"
-dev deny "export ANDROID_SERIAL=$P8 && env -i adb shell ls" "$LF"
-dev deny "export ANDROID_SERIAL=$P8 && adb shell ls" "$LF"
-# Chained: dropping the serial for one command doesn't carry over, and nothing set it for the next.
-dev deny "env -u ANDROID_SERIAL true && ./gradlew installDebug" "$LF"
-dev deny "ANDROID_SERIAL=$P8 env -u ANDROID_SERIAL true && ./gradlew installDebug" "$LF"
-dev none "export ANDROID_SERIAL=$P8 && env -u ANDROID_SERIAL true && ./gradlew installDebug" "$LF"
-# Missing, empty or invalid: only the S8 turns into an unknown device.
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\n' "$P8" "$P9" > "$TMP/legacy-missing"
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\nLEGACY_TEST_SERIAL=\n' "$P8" "$P9" > "$TMP/legacy-empty"
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\nLEGACY_TEST_SERIAL=not a serial\n' "$P8" "$P9" > "$TMP/legacy-invalid"
-for f in legacy-missing legacy-empty legacy-invalid; do
-  dev deny "adb -s $LS shell pm clear $DBG" "$TMP/$f"
-  dev deny "adb -s $LS shell input tap 1 1" "$TMP/$f"
-  dev deny "adb -s $LS install -r $APK" "$TMP/$f"
-  dev ask  "adb -s $LS shell ls" "$TMP/$f"
-  dev ask  "adb -s $LS shell getprop" "$TMP/$f"
-  dev ask  'adb -s "" shell ls' "$TMP/$f"
-  dev deny "ANDROID_SERIAL=$LS ./gradlew installDebug" "$TMP/$f"
-  dev deny 'ANDROID_SERIAL= ./gradlew installDebug' "$TMP/$f"
-  dev deny './gradlew installDebug' "$TMP/$f"
-  dev none "adb -s $P8 install -r $APK" "$TMP/$f"
-  dev none "adb -s $P8 shell pm clear $DBG" "$TMP/$f"
-  dev none "ANDROID_SERIAL=$P8 ./gradlew installDebug" "$TMP/$f"
-  dev deny "adb -s $P9 shell pm clear $DBG" "$TMP/$f"
-  dev ask  "adb -s $P9 shell ls /sdcard" "$TMP/$f"
-  dev allow "adb -s $P9 shell getprop" "$TMP/$f"
-  dev none 'adb devices -l' "$TMP/$f"
-done
-# The same as another serial: every device command denies.
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\nLEGACY_TEST_SERIAL=%s\n' "$P8" "$P9" "$P9" > "$TMP/legacy-same-daily"
-printf 'TEST_DEVICE_SERIAL=%s\nDAILY_PHONE_SERIAL=%s\nLEGACY_TEST_SERIAL=%s\n' "$P8" "$P9" "$P8" > "$TMP/legacy-same-test"
-for f in legacy-same-daily legacy-same-test; do
-  dev deny "adb -s $P8 shell ls" "$TMP/$f"
-  dev deny "adb -s $P8 install -r $APK" "$TMP/$f"
-  dev deny "adb -s $P9 shell getprop" "$TMP/$f"
-  dev deny "adb -s $P9 exec-out screencap -p > p9.png" "$TMP/$f"
-  dev deny "adb -s $LS shell ls" "$TMP/$f"
-  dev deny "adb -s OTHER0SERIAL shell ls" "$TMP/$f"
-  dev deny "ANDROID_SERIAL=$P8 ./gradlew installDebug" "$TMP/$f"
-  dev deny 'adb shell ls' "$TMP/$f"
-  dev none 'adb devices -l' "$TMP/$f"
-done
-why=$(printf '%s' "$(bash_json "adb -s $P8 shell ls" "$ROOT")" | GUARD_DEVICES_FILE=$TMP/legacy-same-daily "$BASH" "$HOOK" | jq -r '.hookSpecificOutput.permissionDecisionReason')
-check yes "$([[ $why == *'LEGACY_TEST_SERIAL is the same as another serial'* ]] && echo yes || echo no)" "deny reason names the legacy serial"
-
-echo "== devices file: writes need confirmation, reads don't"
+echo "== .claude/devices.local (no longer read): writes still need confirmation, reads don't"
 b ask  "echo 'TEST_DEVICE_SERIAL=x' > .claude/devices.local"
 b ask  "echo x >> .claude/devices.local"
 b ask  "sed -i 's/a/b/' .claude/devices.local"
@@ -555,9 +326,9 @@ echo "== log"
 run "$(bash_json 'git push' "$ROOT")" >/dev/null
 run "$(bash_json 'git branch -D x' "$ROOT")" >/dev/null
 run "$(bash_json 'git status' "$ROOT")" >/dev/null
-run "$(bash_json "adb -s $P9 shell getprop" "$ROOT")" >/dev/null
+run "$(bash_json 'adb -s FAKE0DAILY shell getprop' "$ROOT")" >/dev/null
 lines=$(wc -l < "$GUARD_LOG")
-check 2 "$lines" "log has one line per deny/ask and none for allow/no decision"
+check 2 "$lines" "log has one line per deny/ask and none for no decision"
 check yes "$(grep -q $'\tdeny\tgit-push\tgit push$' "$GUARD_LOG" && echo yes || echo no)" "log line: timestamp, decision, rule id, command"
 
 echo

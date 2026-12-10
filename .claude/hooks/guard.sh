@@ -6,6 +6,12 @@
 # not recognise (heredocs, long scripts, odd syntax) gets no decision, so the normal
 # permission flow applies. Internal errors block (exit 2) instead of letting a call through.
 # Rules: STATE.md "Guard hook". Tests: scripts/test-hook.sh.
+#
+# Devices are not judged here. HQ's guard, a hook every session on this computer runs, decides
+# every adb call and Gradle device task: a session leases a phone first, adb names it with -s,
+# and only the forms the sandbox lets out pass; the Pixel 9 is off-limits to sessions (CLAUDE.md
+# Devices). Its rules are HQ's (config/guard/privamatic.toml in HQ), so .claude/devices.local is
+# no longer read.
 
 set -u
 export LC_ALL=C
@@ -15,63 +21,14 @@ trap '__rc=$?; if [ "$__rc" -ne 0 ] && [ "$__rc" -ne 2 ]; then
 
 fail() { echo "guard.sh: $*; call blocked to be safe." >&2; exit 2; }
 
-DEBUG_PKG=com.techtrest.privamatic.debug
 GUARD_COMMIT=c837e59              # branches without it still track .claude/settings.local.json
-MAX_DEPTH=8                       # nesting of $(...), bash -c, heredocs, adb shell
+MAX_DEPTH=8                       # nesting of $(...), bash -c, heredocs
 US=$'\x1f'                        # word separator inside a token record
 RD=$'\x1e'                        # prefix of a redirection-operator word
 PLAIN_RE='^[A-Za-z0-9_./:=,+@%~-]+'
 HOOK_DIR=${BASH_SOURCE[0]%/*}
 [[ $HOOK_DIR == "${BASH_SOURCE[0]}" ]] && HOOK_DIR=.
 LOG=${GUARD_LOG:-$HOOK_DIR/../hook.log}
-
-# ---------------------------------------------------------------- device serials
-#
-# The serials live in the gitignored .claude/devices.local (CLAUDE.md, "Devices").
-# GUARD_DEVICES_FILE overrides the path for scripts/test-hook.sh only; the hook sees Claude
-# Code's environment, so a prefix on a Bash command can't change it.
-# The file is parsed, never sourced: nothing in it can run or end the hook before a decision.
-# Anything wrong sets DEVICES_PROBLEM, and every adb call or Gradle task that targets a device
-# is then denied. An empty P8 must never reach a comparison: ser="" would match it.
-
-P8=""                             # TEST_DEVICE_SERIAL: Pixel 8, test device
-P9=""                             # DAILY_PHONE_SERIAL: Pixel 9, Oliver's daily phone
-LEGACY=""                         # LEGACY_TEST_SERIAL: Samsung S8, free like the Pixel 8. Optional: empty means it is unknown
-DEVICES_PROBLEM=""
-
-serial_value() {  # serial_value VALUE: sets SERIAL to the cleaned value, or "" if it is not a serial
-  local v=$1
-  v=${v%%[[:space:]]#*}                  # trailing comment
-  v=${v#"${v%%[![:space:]]*}"}           # leading space
-  v=${v%"${v##*[![:space:]]}"}           # trailing space, CR included
-  if [[ $v == \"*\" || $v == \'*\' ]]; then v=${v:1:${#v}-2}; fi
-  if [[ $v =~ ^[A-Za-z0-9._:-]+$ ]]; then SERIAL=$v; else SERIAL=""; fi
-}
-
-load_devices() {
-  local f=${GUARD_DEVICES_FILE:-$HOOK_DIR/../devices.local} line
-  if [[ ! -f $f || ! -r $f ]]; then DEVICES_PROBLEM="the devices file is missing"; return; fi
-  while IFS= read -r line || [[ -n $line ]]; do
-    line=${line#export }
-    case $line in
-      TEST_DEVICE_SERIAL=*) serial_value "${line#*=}"; P8=$SERIAL ;;
-      DAILY_PHONE_SERIAL=*) serial_value "${line#*=}"; P9=$SERIAL ;;
-      LEGACY_TEST_SERIAL=*) serial_value "${line#*=}"; LEGACY=$SERIAL ;;
-    esac
-  done < "$f"
-  if [[ -z $P8 ]]; then DEVICES_PROBLEM="TEST_DEVICE_SERIAL is empty or invalid in the devices file"
-  elif [[ -z $P9 ]]; then DEVICES_PROBLEM="DAILY_PHONE_SERIAL is empty or invalid in the devices file"
-  elif [[ $P8 == "$P9" ]]; then DEVICES_PROBLEM="both serials in the devices file are the same"
-  elif [[ -n $LEGACY && ( $LEGACY == "$P8" || $LEGACY == "$P9" ) ]]; then
-    DEVICES_PROBLEM="LEGACY_TEST_SERIAL is the same as another serial in the devices file"
-  fi
-}
-SERIAL=""
-load_devices
-
-is_free_device() {  # the Pixel 8, or the S8 when its serial is set; an empty LEGACY never matches
-  [[ $1 == "$P8" ]] || [[ -n $LEGACY && $1 == "$LEGACY" ]]
-}
 
 # ---------------------------------------------------------------- decisions
 
@@ -320,17 +277,12 @@ SIM_BRANCH=""           # branch after a git switch/checkout earlier in the same
 SIM_BRANCH_DIR=""
 declare -A ASSIGN=()    # NAME=VALUE seen earlier in the command, for "$x push"
 declare -A SIM_ALIAS=() # git aliases defined earlier in the command
-EXPORTED_SERIAL=""
-P9_SEEN=0               # a command addressed the Pixel 9
-P9_SAFE=1               # every part so far is on the Pixel 9 read-only allow list
-PART_OK=0
 GIT_ALIAS_DEPTH=0
 
 note_assign() {  # note_assign NAME=VALUE
   local nm=${1%%=*} v=${1#*=}
   nm=${nm%+}
   ASSIGN[$nm]=$v
-  if [[ $nm == ANDROID_SERIAL ]]; then EXPORTED_SERIAL=$v; fi
 }
 
 is_cfg_path() {  # .claude/settings*.json, .claude/hooks/**, .claude/devices.local, or .claude itself
@@ -365,12 +317,11 @@ has_secret_ref() {  # does the word expand a variable with a secret-looking name
 
 # ---------------------------------------------------------------- per-command analysis
 
-# analyze_rec RECORD DEPTH CTX. CTX is "local" or "remote:<class>" (inside adb shell).
+# analyze_rec RECORD DEPTH CTX. CTX is always "local": adb shell's remote commands are HQ's guard's.
 analyze_rec() {
   local depth=$2 ctx=$3 k
   _split "$1"
   local -a W=("${SPLIT[@]}") A=() R=() E=()
-  local SERIAL_DROPPED=0  # env -i/-u dropped ANDROID_SERIAL for this command
   for ((k = 0; k < ${#W[@]}; k++)); do
     if [[ ${W[k]} == "$RD"* ]]; then
       R+=("${W[k]#"$RD"}" "${W[k+1]-}"); ((k++))
@@ -378,7 +329,7 @@ analyze_rec() {
       A+=("${W[k]}")
     fi
   done
-  if [[ $ctx == local ]]; then analyze_local; else analyze_remote; fi
+  analyze_local
 }
 
 strip_prefix() {  # leading assignments into E, then shell keywords
@@ -397,7 +348,6 @@ drop_env() {  # drop_env NAME: env -u NAME forgets earlier NAME= assignments
   local -a keep=() x
   for x in "${E[@]}"; do [[ $x == "$1="* || $x == "$1+="* ]] || keep+=("$x"); done
   E=("${keep[@]}")
-  [[ $1 == ANDROID_SERIAL ]] && SERIAL_DROPPED=1
   return 0
 }
 
@@ -430,7 +380,7 @@ unwrap() {  # strip wrapper commands (env, timeout, xargs, ...) from A
             -u*) drop_env "${A[0]#-u}"; A=("${A[@]:1}") ;;
             -C|--chdir) A=("${A[@]:2}") ;;
             -C?*|--chdir=*) A=("${A[@]:1}") ;;
-            -|-i|--ignore-environment) E=(); SERIAL_DROPPED=1; A=("${A[@]:1}") ;;
+            -|-i|--ignore-environment) E=(); A=("${A[@]:1}") ;;
             -0|-v|--null|--debug|--list-signal-handling|--block-signal|--block-signal=*|--default-signal|--default-signal=*|--ignore-signal|--ignore-signal=*)
               A=("${A[@]:1}") ;;
             -S|--split-string) read -r -a sp <<< "${A[1]-}"; A=("${sp[@]}" "${A[@]:2}") ;;
@@ -443,7 +393,7 @@ unwrap() {  # strip wrapper commands (env, timeout, xargs, ...) from A
                   decide deny env-options-unparsed "can't parse env option ${A[0]} safely; write env's options separately (e.g. env -v -u NAME)."
                   A=(); return
                 fi
-                [[ ${A[0]} == *i* ]] && { E=(); SERIAL_DROPPED=1; }  # clustered, e.g. -iv
+                [[ ${A[0]} == *i* ]] && E=()  # clustered, e.g. -iv
                 A=("${A[@]:1}") ;;
             *=*) E+=("${A[0]}"); A=("${A[@]:1}") ;;
             *) break ;;
@@ -481,12 +431,9 @@ analyze_local() {
   (( ${#A[@]} )) || return 0
   name=${A[0]##*/}
 
-  PART_OK=0
   case $name in
     git) analyze_git "${A[@]:1}" ;;
     gh) analyze_gh "${A[@]:1}" ;;
-    adb) analyze_adb "${A[@]:1}" ;;
-    gradlew|gradle) analyze_gradle "${A[@]:1}" ;;
     ssh|scp|sftp|rsync)
       decide deny remote-access "$name is not allowed; no server belongs to this project (CLAUDE.md Secrets)." ;;
     sudo|su|doas|pkexec)
@@ -553,11 +500,6 @@ analyze_local() {
       [[ $t == '~'* ]] && t=${HOME-}${t#'~'}
       [[ $t != /* ]] && t=$SIM_DIR/$t
       if [[ $t != *'$'* && -d $t ]]; then SIM_DIR=$t SIM_BRANCH=""; fi ;;
-    grep|egrep|fgrep|head|tail|wc)
-      PART_OK=1
-      for ((k = 0; k < ${#R[@]}; k += 2)); do
-        case ${R[k]} in 2'>') [[ ${R[k+1]} == /dev/null ]] || PART_OK=0 ;; *) PART_OK=0 ;; esac
-      done ;;
   esac
 
   # Checks that apply whatever the command is.
@@ -586,9 +528,6 @@ analyze_local() {
       if is_cfg_path "${a#*=}"; then decide ask claude-config-write "$name changes $a (Claude settings or guard hook); confirm this change."; break; fi
     done
   fi
-
-  if (( ! PART_OK )); then P9_SAFE=0; fi
-  PART_OK=0
 }
 
 # ---------------------------------------------------------------- git
@@ -890,229 +829,6 @@ analyze_gh() {
   fi
 }
 
-# ---------------------------------------------------------------- adb
-
-has_user0() {
-  local prev=""
-  for a in "$@"; do
-    [[ $prev == --user && $a == 0 ]] && return 0
-    prev=$a
-  done
-  return 1
-}
-
-logcat_pid_only() {  # logcat args that only read, filtered by --pid
-  local a has=0 skip=""
-  for a in "$@"; do
-    if [[ -n $skip ]]; then [[ $skip == --pid ]] && has=1; skip=""; continue; fi
-    case $a in
-      --pid=?*) has=1 ;;
-      --pid|-v|-t|-T|-b|-e|-m|--format|--regex|--max-count|--buffer) skip=$a ;;
-      -d|-D|--dividers|--format=*|--regex=*|--max-count=*|--buffer=*|-v?*|-t?*|-T?*|-b?*|-m?*) ;;
-      -*) return 1 ;;
-      *:[VDIWEFS]) ;;
-      *) return 1 ;;
-    esac
-  done
-  (( has ))
-}
-
-logcat_writes() {  # logcat options that clear or change buffers or write files
-  local a
-  for a in "$@"; do
-    case $a in -c|--clear|-G*|--buffer-size*|-P|--prune*|-f|--file*|-r|--rotate-kbytes*|-n|--rotate-count*) return 0 ;; esac
-  done
-  return 1
-}
-
-shell_rest() {  # strip adb shell options; sets REM to the remote command text
-  local -a r=("$@")
-  while [[ ${r[0]-} == -* ]]; do
-    [[ ${r[0]} == -e ]] && r=("${r[@]:1}")
-    r=("${r[@]:1}")
-  done
-  local IFS=' '
-  REM="${r[*]}"
-}
-
-# p9_remote_ok TEXT: every remote command is on the read-only allow list.
-p9_remote_ok() {
-  local -a saved=("${TOK_OUT[@]}") recs
-  TOK_OUT=(); tok "$1" $((depth + 1)); recs=("${TOK_OUT[@]}"); TOK_OUT=("${saved[@]}")
-  (( ${#recs[@]} )) || return 1
-  local rec real=0 x
-  for rec in "${recs[@]}"; do
-    _split "$rec"
-    local -a V=("${SPLIT[@]}")
-    for x in "${V[@]}"; do [[ $x == "$RD"* ]] && return 1; done
-    case ${V[0]} in
-      getprop)
-        if (( ${#V[@]} == 2 )); then [[ ${V[1]} =~ ^[A-Za-z0-9._-]+$ ]] || return 1
-        elif (( ${#V[@]} != 1 )); then return 1; fi
-        real=1 ;;
-      dumpsys) [[ ${#V[@]} == 3 && ${V[1]} == package && ${V[2]} == "$DEBUG_PKG" ]] || return 1; real=1 ;;
-      pidof) [[ ${#V[@]} == 2 && ${V[1]} == "$DEBUG_PKG" ]] || return 1; real=1 ;;
-      logcat) logcat_pid_only "${V[@]:1}" || return 1; real=1 ;;
-      grep|egrep|fgrep|head|tail|wc) for x in "${V[@]:1}"; do [[ $x == */* ]] && return 1; done ;;
-      *) return 1 ;;
-    esac
-  done
-  (( real ))
-}
-
-# p9_allowed SUB ARGS...: the whole adb call is on the Pixel 9 read-only allow list.
-p9_allowed() {
-  local sub=$1 k png=0 other=0
-  shift
-  for ((k = 0; k < ${#R[@]}; k += 2)); do
-    case ${R[k]} in
-      2'>') [[ ${R[k+1]} == /dev/null ]] || other=1 ;;
-      2'>&') [[ ${R[k+1]} == 1 ]] || other=1 ;;
-      '>'|'>|'|1'>') if [[ ${R[k+1]} == *.png && ${R[k+1]} != *'$'* ]]; then ((png++)); else other=1; fi ;;
-      *) other=1 ;;
-    esac
-  done
-  (( other )) && return 1
-  case $sub in
-    exec-out) [[ $# -eq 2 && $1 == screencap && $2 == -p && $png -eq 1 ]] ;;
-    logcat) (( ! png )) && logcat_pid_only "$@" ;;
-    shell) (( png )) && return 1; shell_rest "$@"; p9_remote_ok "$REM" ;;
-    *) return 1 ;;
-  esac
-}
-
-analyze_adb() {
-  local -a args=("$@") S=() rest
-  local i=0 n=$# a sub cls=p8 s label
-  while (( i < n )); do
-    a=${args[i]}
-    case $a in
-      -s) S+=("${args[i+1]-}"); ((i += 2)) ;;
-      -s?*) S+=("${a#-s}"); ((i++)) ;;
-      -t|-H|-P|-L) ((i += 2)) ;;
-      -*) ((i++)) ;;
-      *) break ;;
-    esac
-  done
-  sub=${args[i]-}
-  rest=("${args[@]:i+1}")
-  if (( ! ${#S[@]} )); then
-    case "$sub ${rest[*]}" in
-      "devices "|"devices -l"|"start-server "|"kill-server "|"version ") return ;;
-    esac
-  fi
-  if [[ -n $DEVICES_PROBLEM ]]; then
-    decide deny devices-file "adb $sub targets a device, but $DEVICES_PROBLEM: create .claude/devices.local, see CLAUDE.md."
-    return
-  fi
-  if (( ! ${#S[@]} )); then
-    decide deny adb-no-serial "adb needs -s <serial> (CLAUDE.md Devices); the test device is adb -s $P8."
-    return
-  fi
-  for s in "${S[@]}"; do
-    if [[ -z $s || $s == *'$'* || $s == *'`'* ]]; then cls=var; break
-    elif [[ $s == "$P9" ]]; then cls=p9
-    elif ! is_free_device "$s"; then cls=unknown
-    fi
-  done
-  [[ $cls == p8 ]] && return
-  case $cls in
-    p9) P9_SEEN=1; label="the Pixel 9 ($P9, Oliver's daily phone)" ;;
-    var) label="a device whose serial comes from a variable ($s)" ;;
-    *) label="unknown device $s" ;;
-  esac
-  if [[ $cls == p9 ]] && p9_allowed "$sub" "${rest[@]}"; then PART_OK=1; return; fi
-
-  local deny_msg="adb $sub on $label can change data, packages or settings; not allowed (CLAUDE.md Devices)."
-  local ask_msg="adb $sub on $label is not on the read-only allow list; confirm."
-  case $sub in
-    uninstall|push|sync|root|unroot|remount|reboot|reboot-bootloader|disable-verity|enable-verity|sideload|restore|tcpip|usb|emu)
-      decide deny adb-protected-write "$deny_msg" ;;
-    install|install-multiple|install-multi-package)
-      if has_user0 "${rest[@]}"; then decide ask adb-protected-install "$ask_msg"
-      else decide deny adb-protected-write "adb $sub on $label without --user 0 installs for every user; not allowed (CLAUDE.md Devices)."; fi ;;
-    logcat)
-      if logcat_writes "${rest[@]}"; then decide deny adb-protected-write "$deny_msg"
-      else decide ask adb-protected-other "$ask_msg"; fi ;;
-    shell|exec-out)
-      shell_rest "${rest[@]}"
-      decide ask adb-protected-other "$ask_msg"
-      if [[ -n $REM ]]; then run_text "$REM" $((depth + 1)) "remote:$cls|$label"; fi ;;
-    *) decide ask adb-protected-other "$ask_msg" ;;
-  esac
-}
-
-# A command running inside adb shell on a protected device (ctx "remote:<class>|<label>").
-analyze_remote() {
-  local label=${ctx#*|} k op tg name
-  local deny_msg ask_msg
-  for ((k = 0; k < ${#R[@]}; k += 2)); do
-    op=${R[k]} tg=${R[k+1]}
-    case $op in
-      *'<<'*|*'<'|*'<&') ;;
-      *) [[ $op == *'>&' || $tg == /dev/null ]] && continue
-         decide deny adb-protected-write "writes $tg on $label; not allowed (CLAUDE.md Devices)." ;;
-    esac
-  done
-  strip_prefix
-  unwrap
-  (( ${#A[@]} )) || return 0
-  name=${A[0]##*/}
-  deny_msg="adb shell $name on $label can change data, packages or settings; not allowed (CLAUDE.md Devices)."
-  ask_msg="adb shell $name on $label is not on the read-only allow list; confirm."
-  case $name in
-    sh|bash|mksh|ash)
-      for ((k = 1; k < ${#A[@]}; k++)); do
-        case ${A[k]} in -*c*) run_text "${A[k+1]-}" $((depth + 1)) "$ctx"; return ;; -*) ;; *) break ;; esac
-      done
-      decide ask adb-protected-other "$ask_msg" ;;
-    su|pm|cmd|rm|rmdir|mv|cp|dd|run-as|settings|input|sendevent|setprop|svc|wm|appops|bmgr|dpm|\
-    locksettings|reboot|sm|device_config|sqlite3|monkey|chmod|chown|chcon|touch|mkdir|ln|truncate|tee|\
-    wipe|vdc|ime|telecom|restorecon|setenforce|start|stop|uiautomator|screenrecord)
-      decide deny adb-protected-write "$deny_msg" ;;
-    screencap)  # with a file argument it writes to the device; to stdout it only reads
-      local x f=0
-      for x in "${A[@]:1}"; do [[ $x != -* ]] && f=1; done
-      if (( f )); then decide deny adb-protected-write "$deny_msg"; else decide ask adb-protected-other "$ask_msg"; fi ;;
-    am)
-      case ${A[1]-} in
-        start|start-activity|startservice|start-service|monitor|get-*|stack|task|help|"") decide ask adb-protected-other "$ask_msg" ;;
-        *) decide deny adb-protected-write "adb shell am ${A[1]} on $label changes app or system state; not allowed (CLAUDE.md Devices)." ;;
-      esac ;;
-    content)
-      if [[ ${A[1]-} == query ]]; then decide ask adb-protected-other "$ask_msg"
-      else decide deny adb-protected-write "$deny_msg"; fi ;;
-    logcat)
-      if logcat_writes "${A[@]:1}"; then decide deny adb-protected-write "$deny_msg"
-      else decide ask adb-protected-other "$ask_msg"; fi ;;
-    *) decide ask adb-protected-other "$ask_msg" ;;
-  esac
-}
-
-# ---------------------------------------------------------------- gradle
-
-analyze_gradle() {
-  local a skip=0 dev="" ser="" t
-  for a in "$@"; do
-    if (( skip )); then skip=0; continue; fi
-    case $a in
-      -x|--exclude-task|-p|--project-dir|-b|--build-file|-c|--settings-file|-g|--gradle-user-home|-I|--init-script|--console|--warning-mode|--priority|--include-build) skip=1 ;;
-      -*) ;;
-      *) t=${a##*:}; case $t in install*|uninstall*|connected*) dev=$a ;; esac ;;
-    esac
-  done
-  [[ -z $dev ]] && return
-  if [[ -n $DEVICES_PROBLEM ]]; then
-    decide deny devices-file "Gradle task $dev targets a device, but $DEVICES_PROBLEM: create .claude/devices.local, see CLAUDE.md."
-    return
-  fi
-  for a in "${E[@]}"; do [[ $a == ANDROID_SERIAL=* ]] && ser=${a#*=}; done
-  [[ -z $ser ]] && (( ! SERIAL_DROPPED )) && ser=$EXPORTED_SERIAL
-  if ! is_free_device "$ser"; then
-    decide deny gradle-device-task "Gradle task $dev talks to a device; prefix ANDROID_SERIAL=$P8 in the same command (CLAUDE.md Devices)."
-  fi
-}
-
 # ---------------------------------------------------------------- main
 
 IFS= read -r -d '' INPUT || true
@@ -1130,14 +846,7 @@ case $TOOL in
     SUBJECT=$CMD
     tok "$CMD" 0
     for rec in "${TOK_OUT[@]}"; do analyze_rec "$rec" 0 local; done
-    if (( TOO_DEEP )); then decide ask parse-too-deep "command nests deeper than the guard inspects; confirm."; fi
-    if [[ -z $DEC ]] && (( P9_SEEN )); then
-      if (( P9_SAFE )); then
-        DEC=allow DEC_RULE=pixel9-readonly DEC_REASON="read-only Pixel 9 command on the allow list"
-      else
-        decide ask pixel9-mixed "the Pixel 9 command is chained with other commands; only the read-only allow list runs without asking."
-      fi
-    fi ;;
+    if (( TOO_DEEP )); then decide ask parse-too-deep "command nests deeper than the guard inspects; confirm."; fi ;;
   Edit|Write|MultiEdit|NotebookEdit)
     SUBJECT="$TOOL $FPATH"
     p=$FPATH
