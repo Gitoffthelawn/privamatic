@@ -7,7 +7,7 @@ Older runs move to `docs/state-archive/YYYY-MM.md`.
 
 Released version is v1.5.2 (versionCode 10), tagged on `2a95fa3`; live on F-Droid (Oliver, 2026-11-07).
 v1.5.3 (versionCode 11) is pushed and tagged `v1.5.3` on `00e9d4d` (Oliver, 2026-11-23); not yet confirmed live on F-Droid.
-The Pixel 8 runs the v1.5.4 review-fix debug build (`97defbc8…`, 9 Dec); the S8 the run 4 build (`b958e9e7…`, 29 Nov). The Pixel 8 has a screen lock since 9 Dec (Oliver); Stay awake is on.
+The Pixel 8 runs the v1.5.4 tracker list debug build (`8d9f9b07…`, 10 Dec); the S8 the run 4 build (`b958e9e7…`, 29 Nov). The Pixel 8 has a screen lock since 9 Dec (Oliver); Stay awake is on.
 The Claude Code workflow files are merged into `master` with `--no-ff` and pushed. They are:
 - CLAUDE.md and STATE.md;
 - the narrowed `.claude/settings.local.json` (untracked; the allow list, plus the Pixel 9 adb deny rules since 2026-11-05);
@@ -25,8 +25,8 @@ Inside the sandbox `.claude/hooks`, `.claude/agents`, `.claude/skills`, the sett
 
 ## Next
 
-- [ ] [L] v1.5.4 (was v1.6 "the loop"; Oliver, 9 Dec): the finished v1.6 runs (1, 2+3, 4, 5, 6, consolidation; Biggest wins removed) ship as 1.5.4. Review fix run `fix/v1.5.4-review-fixes` built, phone-checked, review round 1 (5 Low) fixed and merged into local `master` (9 Dec, not pushed). Next: the tracker list update (`trackers.json` from Exodus), then the release run (notes draft in spec 4.9).
-- [ ] [S] v1.5.4 tracker list update: Claude Code gives the download command for the Exodus list, Oliver runs it, then compare with `app/src/main/assets/trackers.json` (new/removed/changed), switch the file and check an SDK scan on a phone.
+- [ ] [L] v1.5.4 (was v1.6 "the loop"; Oliver, 9 Dec): the finished v1.6 runs (1, 2+3, 4, 5, 6, consolidation; Biggest wins removed) ship as 1.5.4. Review fix run `fix/v1.5.4-review-fixes` built, phone-checked, review round 1 (5 Low) fixed, merged and pushed (`origin/master` at `b3569c0`). The tracker list update is merged into local `master` (10 Dec, not pushed). Next: the release run (notes draft in spec 4.9).
+- [x] [S] v1.5.4 tracker list update (10 Dec, `chore/v1.5.4-trackers-update`): same 432 trackers as June, only another label order; 436 unit tests, 0 failures; Pixel 8: the same 7 apps before and after, Trackers tile = SDK header. Evidence in the 10 Dec run.
 - [ ] [M] v1.5.4 release run: agree the notes (draft in spec 4.9), versionCode/versionName, fastlane changelog, `assembleRelease`, tag commands for Oliver.
 - [ ] [S] Review round 1 L1 and L3 seen only partly on a phone: L1 (a quiet result removes an older "Couldn't check") needs a failed scan; L3's sub-tab dismissal came a few seconds after the snackbar showed, within reach of its own 4 s timeout. Check at the release run's phone pass.
 - [ ] [S] Run 4: Fingerprint tile opens biometric enrolment, not verified on a phone. The tile shows only once a screen lock is set (call 1); the Pixel 8 has none and the S8 has no Biometrics check (Android 9). Check it once a phone with a screen lock and no fingerprint is free (Oliver, 29 Nov: merge without it). 9 Dec: the Pixel 8 has a screen lock and a fingerprint enrolled, so still not seen.
@@ -110,6 +110,26 @@ It is the real guard. The allow and deny lists are a convenience.
 
 ## Runs
 
+### 2026-12-10 — v1.5.4 tracker list update (`chore/v1.5.4-trackers-update`; Pixel 8)
+
+- [x] Compared the bundled list (28 Jun) with Oliver's download of 10 Dec (`exodus-trackers.json`, untracked): valid JSON, same `{"trackers": {...}}` shape, same one-line format, both 571,866 bytes but different checksums (`4fe6319f…` → `bf6922f7…`).
+  - Trackers 432 → 432: added 0, removed 0, renamed 0 (by id), `code_signature` changed 0. Newest entries in both: 5 Dec 2023.
+  - The only difference: the order of the category labels inside 93 entries. No other field changed.
+  - Category labels `TrackerCategory.fromJsonName` doesn't know: none. Keys `SdkScanner` reads (`name`, `code_signature`, `categories`) missing: none. 4 trackers have an empty signature, in both lists.
+  - So the scan should find the same apps and trackers; only the order of the category chips on the SDK tab can change (confirmed on the Pixel 8 below).
+- [x] `TrackersAssetTest` (6 tests): names, `code_signature` strings, regex compile, known categories. `SdkScanner` builds no regex (it splits at `|` and compares the start of class names), so the test also checks that each part is a plain class name prefix. JSON is read by a small reader in the test: `org.json` is only a stub in unit tests, and this needs no new dependency. Old list: 436 tests, 0 failures; new list: the same.
+- [x] No app code changed: data-only run, external review skipped as agreed for this run.
+- [x] Gate: `compileDebugKotlin`; 436 unit tests, 0 failures; `assembleDebug --rerun-tasks`, APK `8d9f9b07…`, the list inside it is the new one.
+- [x] First try stopped: `adb devices -l` showed the Pixel 8 as `no permissions`. Oliver re-plugged it.
+- [x] Pixel 8 (device-verify, app data kept): scan on the old build `97defbc8…` first, then `8d9f9b07…` installed (installed checksum equal), cold start, new scan. Both scans: 7 apps, same apps, same tracker count for each; none new, none gone. Dashboard Trackers tile "7 apps" = SDK header (`docs/screens/v1.5.4-trackers-update/after-dashboard.png`). UXCam's chips went from Profiling, Analytics to Analytics, Profiling. Crash buffer empty after the run; phone on its home screen, unlocked, with the new debug build.
+  - The 5 apps of 9 Dec were an older stored scan; a fresh scan the same evening already gave 7 (9 Dec run). Not an effect of the new list.
+  - Before the run the crash buffer held one system entry (`init`, 20:01), nothing from Privamatic.
+  - The SDK tab screenshots are not committed: they name personal apps on the phone.
+  - One lock check was sent with a pipe, which the device rules forbid; it stayed in the sandbox and never reached the phone.
+- [x] Own diff review against `master`: nothing to block. Merged into local `master` with `--no-ff`, not pushed.
+- [x] ROADMAP block of 10 Dec applied: Later, detect trackers whose signature starts with a dot (after 1.5.4).
+- Found: 4 trackers (Sizmek, Schibsted, Tealium, AdsWizz) have signatures starting with a dot, which `SdkScanner` skips on purpose, so they are never detected. The same with the old list.
+
 ### 2026-12-09 — v1.5.4 review fixes (`fix/v1.5.4-review-fixes`; Pixel 8)
 
 - [x] ROADMAP block of 9 Dec applied (v1.6 loop line → v1.5.4, two Now items, Open decision on v1.6's feature, Later: preinstalled apps); the inbox's 6 Dec block dropped as superseded by it.
@@ -129,13 +149,6 @@ It is the real guard. The allow and deny lists are a convenience.
 - [x] Review round 1 fixed (all 5 Low accepted; outcomes in the findings file): L2 and L4 proven first by unit tests that failed before (`openDetails(CHECKS)` after `openBreakdown()`; a user Rescan merged into a running `FixReturn` scan with no change); L2 `openDetails` clears the Breakdown request; L4 `PendingUserScan`/`ScanEvent.Finished` carry `userRescan`, `isShown(outcome, userRescan)`; L1 a hidden result cancels the older snackbar; L3 a Details sub-tab switch dismisses it; L5 dead Not fixed yet action removed. L1 and L3 are Compose-only (no JVM harness). Gate: 430 tests, 0 failures.
 - [x] Pixel 8 re-check (device-verify, APK `97defbc8…`, installed copy equal, app data kept; `docs/screens/v1.5.4-review-fixes/r1-*`): Checks tile → Details › Checks list after the SDK tab; back from Developer options unchanged: no snackbar (dumps at 2–3 s and 6–8 s); Dashboard rescan "No change · Score 48"; crash buffer empty; phone on its home screen with the debug build. Details sub-tab switch after a rescan: snackbar gone on SDKs, but the switch came a few seconds after it appeared, so its own 4 s timeout can't be ruled out (L3 only partly shown). L1 not reproduced on a phone: needs a failed scan.
 
-### 2026-12-06 evening — Biggest wins removed before the v1.6 release (`chore/remove-biggest-wins`; Pixel 8)
-
-- [x] ROADMAP block applied: Biggest wins → Parked with Oliver's reasons (repeats the Actions tab's Quick Wins and the Dashboard tiles, broke the finished Dashboard, its top entry VPN needs a paid service; audit M2 won't do); the v1.6 loop line notes run 9's removal.
-- [x] `DashboardScreen.kt` and `MainScreen.kt` back to `a17f2ca` (`git diff a17f2ca` on both: empty; runs 5, 6 and the consolidation never touched them). `BiggestWinsCard`, `RankedFixes`, their 2 strings, `RankedFixesTest` and `DashboardCheckStatesTest` deleted; no `BiggestWins`/`RankedFix` left in `app/src`. All of `app/src` now differs from `a17f2ca` by exactly the consolidation's diff. Spec 4.10 marked removed; the 4.9 v1.6 draft never named the card.
-- [x] Gate: compile, 412 unit tests 0 failures, `assembleDebug --rerun-tasks`; APK `e31eb41a…`.
-- [x] Pixel 8 (installed sha256 = APK; `docs/screens/remove-biggest-wins/`): Dashboard = score card, Tracking/Security/Actions tiles, Device Information, same order as the pre-run-9 `fix-list/p8-01-dashboard.png`; "Biggest wins" and "All actions" absent from the dump. Actions "9 Total" = 8 Quick Wins + 1 due review (the pre-run-9 count). Device Information shows the 1.5.3 "Privacy Change ↓3 pts" row (the reference day had no change; card unchanged since `a17f2ca`). Crash buffer empty; phone on its home screen.
-
-The 2026-12-06 evening v1.6 consolidation (part 2) and runs 5, 6, 9 Cursor round 1 fixes (part 1), the 2026-12-06 v1.6 run 9 (Biggest wins, removed again the same evening), run 6 (settings deep links), run 5 (Private DNS partial), its follow-up (Samsung default mode) and the long unattended run's step 0 (repo rules of 29 Nov): `docs/state-archive/2026-12.md`.
+The 2026-12-06 evening Biggest wins removal, v1.6 consolidation (part 2) and runs 5, 6, 9 Cursor round 1 fixes (part 1), the 2026-12-06 v1.6 run 9 (Biggest wins, removed again the same evening), run 6 (settings deep links), run 5 (Private DNS partial), its follow-up (Samsung default mode) and the long unattended run's step 0 (repo rules of 29 Nov): `docs/state-archive/2026-12.md`.
 The 2026-11-29 v1.6 run 4 Pixel 8 checks and merge, the 2026-11-27 v1.6 run 4 build and review run, the 2026-11-27 device-verify rules run, the 2026-11-26 v1.6 run 2+3 review round 2 and merge, the 2026-11-25 v1.6 run 2+3 external review round 1, the 2026-11-24 v1.6 run 2+3 build and first Pixel 8 gate, the 2026-11-23 v1.6 run 1 (stock-safe advice), v1.6 spec decisions run, v1.6 spec design run and v1.5.3 release run, the 2026-11-22 overnight readout run, the 2026-11-22 BootReceiver re-arm run, the 2026-11-22 guard serial assignments run, the 2026-11-21 snapshot fix build, review and evening Pixel 8 runs, the 2026-11-21 snapshot alarm time design run, the 2026-11-21 48 h change cap run, the 2026-11-20 HQ section v1.3 run, the 2026-11-18 runs (wrap-up, review branch stays checked out, widget hardening review), the 2026-11-17 runs (device-verify under the sandbox, HQ section v1.2), the 2026-11-10 sandbox run (with its 11-11 follow-up and tiny pass), the 2026-11-07 run (legacy test device) and the 2026-11-05 runs (private device details, second layer and branch cleanup, inbox `STATE:` lines): `docs/state-archive/2026-11.md`.
 Earlier runs of this feature (2026-10-24 review round 1 and merge, build rounds 2–3, 2026-10-23, 2026-10-22 rounds A–D, 2026-10-21 design run) and the 2026-10-25 release, keyboard and tracker-contract runs: `docs/state-archive/2026-10.md`.

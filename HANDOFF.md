@@ -2,30 +2,30 @@
 
 - Format: 3
 - Project: Privamatic
-- Run: 28
-- Branch: fix/v1.5.4-review-fixes
-- Commit: b4739c6
-- Time: 2026-12-09T20:51:59+01:00
-- Deviations: none
+- Run: 29
+- Branch: chore/v1.5.4-trackers-update
+- Commit: dceb2b1
+- Time: 2026-12-10T20:11:01+01:00
+- Deviations: 1 (the words are in status.json, not in this public file)
 
 ## Where we are
-The v1.5.4 review fixes are done and merged into master, which waits for Oliver's push. The result snackbar shows only when the score's points changed, plus after the user's own rescan, and it goes away on a tab or Details tab switch. The Dashboard shows Checks, Trackers and Actions; the Tracking tile bug that was in v1.5.3 is gone. Cursor review round 1 found 0 High and 5 Low. All five are fixed, two of them proven first by tests that failed.
-Gate: 430 unit tests, 0 failures; the debug build passes.
-Pixel 8 (the same build as tested, checksums equal): the Checks tile opens the Checks list; no snackbar after returning from Settings unchanged; the Dashboard rescan says "No change"; the snackbar was gone after a Details tab switch. No crashes; the phone is on its home screen with the debug build installed and its app data kept.
-Found: two review fixes are seen only partly on a phone. "Couldn't check" being removed by a later quiet result needs a failed scan. The Details tab switch came close to the snackbar's own timeout.
-Found: the fingerprint tile is still not seen on a phone, because the Pixel 8 has a fingerprint enrolled.
+The current Exodus tracker list is in the app on chore/v1.5.4-trackers-update. It is not merged, because the Pixel 8 check hasn't been done: the computer may not open the phone right now ("no permissions"). Nothing was installed or changed on the phone.
+The new list has the same 432 trackers as the one from June: none added, removed or renamed, and no changed signatures. Only the order of the category labels inside 93 entries differs. So a scan should find the same apps as before.
+A new unit test checks that the app can read every entry in the list. It passes on the old and the new list.
+Gate: 436 unit tests, 0 failures; the debug build passes. No app code changed, so there is no external review for this run.
+Found: 4 trackers (Sizmek, Schibsted, Tealium, AdsWizz) are never detected, because their signature starts with a dot and the scan skips those. It was the same with the old list.
 
 ## Blocked on you
-None
+Re-plug and unlock the Pixel 8, and accept the USB debugging prompt if it shows. The phone check and the merge follow after that.
 
 ## Red flags
 None
 
 ## Pending decisions
-The 1.5.4 release notes text is a draft in the v1.6 spec, section 4.9; it gets agreed in the release run.
+The 1.5.4 release notes text is a draft in the v1.6 spec, section 4.9; it gets agreed in the release run. The notes shouldn't promise new trackers.
 
 ## Next step for chat
-v1.5.4 tracker list update (trackers.json from the Exodus list), then the release run
+Pixel 8 check of the tracker list and the local merge, then the v1.5.4 release run
 
 ## Unapplied ROADMAP UPDATE blocks
 None
