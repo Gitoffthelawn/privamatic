@@ -94,7 +94,18 @@
 - Oliver posts replies, and only after the F-Droid build is live.
 
 ## Devices
-- Every adb call uses `-s <serial>`. Never bare `adb` (only `adb devices` / `adb devices -l` are fine).
+- **Lease the phone before any adb command.** HQ's guard, a hook in every Claude Code session on this computer, denies
+  every adb command of a session that holds no lease on that phone. Lease it with this exact line, as its own Bash call
+  (`galaxy-s8` for the Samsung S8):
+
+  `/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py lease pixel-8`
+
+  It prints the phone's serial (type it literally into adb commands) and how long the lease holds: 60 minutes after the
+  session's last adb command, 8 hours at most. One phone per session at a time. `/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py list` shows the
+  phones and who holds each; `/usr/bin/python3 -I ~/.local/share/hq-host/bin/hq_phone.py release pixel-8` gives it back, when the device work is done and
+  before leasing the other phone. If another session holds the phone, the guard names it: stop and report, never retry
+  in a loop. The `device-verify` agent works under this session's lease.
+- Every adb call uses `-s <serial>`. Never bare `adb` (only `adb devices` / `adb devices -l`, which need a lease too).
 - Device steps go through the `device-verify` agent where possible. Its file (`.claude/agents/device-verify.md`, "Device commands")
   lists the exact adb forms that reach a phone; any other shape runs in the sandbox, starts its own adb server and hangs.
   The same rules hold for the main session:
@@ -117,22 +128,17 @@
   - Record `sha256sum app/build/outputs/apk/debug/app-debug.apk` before installing. After the install, read the installed copy's path with
     `adb -s <serial> shell pm path com.techtrest.privamatic.debug` and its checksum with `adb -s <serial> shell sha256sum <that path>`
     (two calls; use `md5sum` on both sides if the phone has no `sha256sum`). They must match; if not, the phone check is void.
-- The serials are in `.claude/devices.local` (gitignored, one per machine) as `TEST_DEVICE_SERIAL` (Pixel 8), `DAILY_PHONE_SERIAL` (Pixel 9) and `LEGACY_TEST_SERIAL` (Samsung S8).
-  - At session start, read that file and type its values literally into adb commands; the guard hook can't resolve variables.
+- The serials come from the lease command (`lease` prints the leased phone's, `list` every phone a session may lease).
+  Type them literally into adb commands; the guards can't resolve variables. The guards no longer read `.claude/devices.local`.
   - Never write a serial into a tracked file. Use the role name instead, also in evidence and in pasted `adb devices` output.
-  - If the file is missing or the Pixel 8 or Pixel 9 serial is empty, the hook denies every adb command that targets a device. Create it with these
-    `NAME=value` lines; Claude's writes to it need Oliver's confirmation.
-  - `LEGACY_TEST_SERIAL` is optional: without it, only the S8 counts as an unknown device. If it equals another serial, every device command is denied.
+  - Gradle device tasks (`install*`, `uninstall*`, `connected*`) are denied in sessions, because they would run adb inside the
+    sandbox: install with the adb form below.
 - **Pixel 8** — test device. Free for builds, installs, tests, UI automation.
 - **Samsung S8** — legacy test device, stock Android 9, free like the Pixel 8.
-- **Pixel 9** — Oliver's daily phone, GrapheneOS, real score history.
-  - Use only when Oliver asks in this run.
-  - Allowed: `screencap`, app-filtered `logcat`, `getprop`, `dumpsys package`.
-  - When asked: install the debug build with `install --user 0`.
-  - Never: `uninstall`, `pm clear`, `rm`, `run-as`, `input`, `settings put`, `pm disable`.
-  - Never touch `com.techtrest.privamatic` (the F-Droid install).
-  - If it shows `offline`, `unauthorized` or `no permissions`: stop and ask Oliver to unlock or re-plug it. No retries.
-- **Any other or unknown device**: treat as protected, ask first.
+- **Pixel 9** — Oliver's daily phone, GrapheneOS, real score history. Off-limits to every session: HQ's guard denies every
+  command on it, screenshots, installs and read-only checks included, and it can't be leased. Oliver runs anything on it
+  himself; give him the exact commands under Blocked on me. Never touch `com.techtrest.privamatic` (the F-Droid install).
+- **Any other or unknown device**: denied by HQ's guard. Never address it.
 
 ## Secrets
 - Never read or print keystores, `local.properties` values, `gradle.properties` values,
@@ -152,11 +158,11 @@ JAVA_HOME=/home/techtresthome/.local/share/jdk/temurin-21 ./gradlew :app:assembl
 - Run `compileDebugKotlin` before every commit.
 - Unit tests always run with `--rerun`. Without it Gradle may report UP-TO-DATE and run nothing.
 - The "SDK XML version 4" warning is harmless.
-- Install on the Pixel 8:
-  `adb -s <test serial from .claude/devices.local> install -r app/build/outputs/apk/debug/app-debug.apk`
+- Install on the Pixel 8, once it is leased (see Devices):
+  `adb -s <the serial the lease printed> install -r app/build/outputs/apk/debug/app-debug.apk`
 - Before judging any UI change, force-stop, then cold-start:
-  `adb -s <test serial from .claude/devices.local> shell am force-stop com.techtrest.privamatic.debug`
-  `adb -s <test serial from .claude/devices.local> shell am start -n com.techtrest.privamatic.debug/com.techtrest.privamatic.MainActivity`
+  `adb -s <the serial the lease printed> shell am force-stop com.techtrest.privamatic.debug`
+  `adb -s <the serial the lease printed> shell am start -n com.techtrest.privamatic.debug/com.techtrest.privamatic.MainActivity`
 - Backup tests: after `pm clear` the app is stopped, and Android won't back it up ("Backup is not allowed").
   Run `pm unstop` (or launch the app) before `bmgr backupnow`.
 
